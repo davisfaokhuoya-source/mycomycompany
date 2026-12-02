@@ -7389,38 +7389,24 @@
                         if (need === "__super__") return false;
                         return perms().indexOf(need) >= 0;
                     }
+                    // Idempotent: only touch the DOM when something actually changes
                     window.vicApplyNavPermissions = function () {
                         document.querySelectorAll(".nav-sub-btn[data-target-view]").forEach(function (btn) {
-                            var v = btn.getAttribute("data-target-view");
-                            if (!can(v)) {
-                                btn.classList.add("hidden");
-                                btn.style.display = "none";
-                            } else {
-                                btn.classList.remove("hidden");
-                                btn.style.display = "";
-                            }
+                            var allowed = can(btn.getAttribute("data-target-view"));
+                            var isHidden = btn.classList.contains("hidden");
+                            if (!allowed && !isHidden) { btn.classList.add("hidden"); btn.style.display = "none"; }
+                            if (allowed && isHidden) { btn.classList.remove("hidden"); btn.style.display = ""; }
                         });
-                        // Hide empty groups
                         document.querySelectorAll(".nav-group").forEach(function (g) {
-                            var visibles = g.querySelectorAll(".nav-sub-btn:not(.hidden)");
-                            var any = false;
-                            visibles.forEach(function (b) { if (b.style.display !== "none") any = true; });
-                            // count without hidden class
                             var count = 0;
                             g.querySelectorAll(".nav-sub-btn").forEach(function (b) {
                                 if (!b.classList.contains("hidden") && b.style.display !== "none") count++;
                             });
-                            g.style.display = count ? "" : "none";
+                            var want = count ? "" : "none";
+                            if (g.style.display !== want) g.style.display = want;
                         });
                     };
-                    // Apply after login when dashboard shown
-                    var obs = new MutationObserver(function () {
-                        var main = document.getElementById("mainDashboardView");
-                        if (main && !main.classList.contains("hidden")) {
-                            try { vicApplyNavPermissions(); } catch (_) { }
-                        }
-                    });
-                    if (document.body) obs.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class"] });
+                    // NO MutationObserver — login handler and initializeModule call this explicitly
                     document.addEventListener("DOMContentLoaded", function () {
                         setTimeout(function () { try { vicApplyNavPermissions(); } catch (_) { } }, 500);
                     });
@@ -10760,14 +10746,18 @@
                     localStorage.setItem('VIC_ADMIN_EMAIL', email);
                     localStorage.setItem('VIC_WEBAPP_URL', url);
 
-                    document.getElementById('loginView').classList.add('hidden');
-                    document.getElementById('mainDashboardView').classList.remove('hidden');
+                    var loginEl = document.getElementById('loginView');
+                    var mainEl = document.getElementById('mainDashboardView');
+                    if (loginEl) { loginEl.classList.add('hidden'); loginEl.style.display = 'none'; }
+                    if (mainEl) { mainEl.classList.remove('hidden'); mainEl.style.display = 'flex'; }
+                    try { toggleSystemLoader(false); } catch (_) { }
                     const wt = document.getElementById('welcomeTitle');
                     if (wt) wt.innerText = 'Signed in: ' + displayName;
 
                     if (typeof switchMasterHub === 'function') switchMasterHub('career');
                     if (typeof startAgentLivePolling === 'function') startAgentLivePolling();
                     if (typeof startAdminNotifPolling === 'function') startAdminNotifPolling();
+                    setTimeout(function () { try { vicApplyNavPermissions(); } catch (_) { } }, 300);
                 } else {
                     showErr(result.message || 'Verification failed. Check email/password and ADMIN_EMAIL on the server.');
                 }
@@ -17082,8 +17072,10 @@
                     CURRENT_ADMIN_IDENTITY = currentIdentity;
                     WEBAPP_URL = localStorage.getItem('VIC_WEBAPP_URL') || "";
 
-                    document.getElementById('loginView')?.classList.add('hidden');
-                    document.getElementById('mainDashboardView')?.classList.remove('hidden');
+                    var loginEl = document.getElementById('loginView');
+                    var mainEl = document.getElementById('mainDashboardView');
+                    if (loginEl) { loginEl.classList.add('hidden'); loginEl.style.display = 'none'; }
+                    if (mainEl) { mainEl.classList.remove('hidden'); mainEl.style.display = 'flex'; }
 
                     const welcomeEl = document.getElementById('welcomeTitle');
                     if (welcomeEl) welcomeEl.innerText = `Terminal Access Desk: Locked On - ${currentIdentity}`;
@@ -17092,8 +17084,11 @@
                     startAgentLivePolling();
                     startAdminNotifPolling();
                     refreshAgentTierInfoPricing();
+                    setTimeout(function () { try { vicApplyNavPermissions(); } catch (_) { } }, 300);
                 }
             }, 800);
+            // Safety: never leave the full-screen loader stuck
+            setTimeout(function () { try { toggleSystemLoader(false); } catch (_) { } }, 5000);
         }
 
         async function sendPartnerInviteWithCredentials() {
