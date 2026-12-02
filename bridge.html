@@ -423,6 +423,23 @@
         [id^="view-"].block:not(.hidden) {
             display: block !important;
         }
+
+        /* PAYG-only: remove legacy tier UI from flow */
+        #hub-pricing #pricingSec-ops,
+        #hub-pricing #pricingSec-digital,
+        #hub-pricing #pricingSec-addons,
+        #view-agent-subscriptions,
+        #view-agent-quotas,
+        #view-managed-workers,
+        button[data-target-view="agent-subscriptions"],
+        button[data-target-view="agent-quotas"],
+        #modalUpdateTier,
+        #modalEnterpriseLimits,
+        [id*="tierAssignment"],
+        #tierTargetEmail,
+        #tierAssignmentLevel {
+            display: none !important;
+        }
     </style>
 </head>
 
@@ -444,57 +461,43 @@
             <form id="adminAuthenticationForm" onsubmit="executeMultiFactorLogin(event)" class="space-y-4">
                 <div>
                     <label for="webappUrl"
-                        class="block text-xs font-mono tracking-wide uppercase text-slate-400 mb-1">Secure Gateway
-                        Access URL</label>
-                    <input type="url" id="webappUrl" required placeholder="https://app.thevictorias.com.ng"
+                        class="block text-xs font-mono tracking-wide uppercase text-slate-400 mb-1">API / Gateway
+                        URL</label>
+                    <input type="text" id="webappUrl" required placeholder="https://victorias-backend.onrender.com"
+                        value="https://victorias-backend.onrender.com"
                         class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-emerald-400 focus:outline-none focus:border-emerald-500" />
+                    <p class="text-[10px] text-slate-500 mt-1">Use your live Render API URL (no trailing slash).</p>
                 </div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label for="loginName" class="block text-xs font-mono uppercase text-slate-400 mb-1">Operator
-                            Name</label>
-                        <input type="text" id="loginName" required placeholder="Full Name"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 text-white" />
-                    </div>
-                    <div>
-                        <label for="loginEmail" class="block text-xs font-mono uppercase text-slate-400 mb-1">Corporate
-                            Email</label>
-                        <input type="email" id="loginEmail" required placeholder="operator@thevictorias.com.ng"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 text-white" />
-                    </div>
+                <div>
+                    <label for="loginEmail" class="block text-xs font-mono uppercase text-slate-400 mb-1">Admin
+                        email</label>
+                    <input type="email" id="loginEmail" required placeholder="admin@thevictorias.com.ng"
+                        class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 text-white"
+                        autocomplete="username" />
                 </div>
-                <div class="space-y-3 pt-2 border-t border-slate-800/60">
-                    <div>
-                        <label for="loginPass1"
-                            class="block text-xs font-mono uppercase text-slate-400 mb-1">Password</label>
-                        <input type="password" id="loginPass1" required minlength="10" placeholder="Your admin password"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-emerald-500 text-white"
-                            autocomplete="current-password" />
-                        <p class="text-[10px] text-slate-500 mt-1">Single password. Super admin seeds from
-                            ADMIN_PASSWORD on the server.</p>
-                    </div>
-                    <div id="loginMfaWrap" class="hidden">
-                        <label for="loginMfa" class="block text-xs font-mono uppercase text-slate-400 mb-1">MFA
-                            code</label>
-                        <input type="text" id="loginMfa" inputmode="numeric" autocomplete="one-time-code"
-                            placeholder="6-digit code"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-emerald-500 text-white" />
-                    </div>
-                    <details class="text-xs text-slate-500">
-                        <summary class="cursor-pointer hover:text-slate-300">Legacy 3-pass (old accounts only)</summary>
-                        <div class="space-y-2 mt-2">
-                            <input type="password" id="loginPass2" placeholder="Pass 2 (optional)"
-                                class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-white" />
-                            <input type="password" id="loginPass3" placeholder="Pass 3 (optional)"
-                                class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-white" />
-                        </div>
-                    </details>
+                <div>
+                    <label for="loginPass1"
+                        class="block text-xs font-mono uppercase text-slate-400 mb-1">Password</label>
+                    <input type="password" id="loginPass1" required minlength="6" placeholder="Admin password"
+                        class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-emerald-500 text-white"
+                        autocomplete="current-password" />
                 </div>
-                <button type="submit"
+                <div id="loginMfaWrap" class="hidden">
+                    <label for="loginMfa" class="block text-xs font-mono uppercase text-slate-400 mb-1">MFA code</label>
+                    <input type="text" id="loginMfa" inputmode="numeric" autocomplete="one-time-code"
+                        placeholder="6-digit code"
+                        class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-emerald-500 text-white" />
+                </div>
+                <p id="loginErrorBox"
+                    class="hidden text-xs text-red-400 bg-red-950/40 border border-red-900/50 rounded-lg px-3 py-2"></p>
+                <button type="submit" id="loginSubmitBtn"
                     class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition-all shadow-lg mt-2 flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-lock-open text-xs"></i> Initialize Bridge Handshake
+                    <i class="fa-solid fa-lock-open text-xs"></i> Sign in
                 </button>
             </form>
+            <input type="hidden" id="loginName" value="" />
+            <input type="hidden" id="loginPass2" value="" />
+            <input type="hidden" id="loginPass3" value="" />
         </div>
     </div>
 
@@ -566,9 +569,7 @@
                         <button type="button" class="nav-sub-btn" data-hub="agent" data-target-view="ai-workforce"
                             onclick="adminGo('agent','ai-workforce')">AI Workforce</button>
                         <button type="button" class="nav-sub-btn" data-hub="pricing" data-target-view="payg-pricing"
-                            onclick="adminGo('pricing','payg-pricing')">Pay-as-you-go rates</button>
-                        <button type="button" class="nav-sub-btn" data-hub="agent" data-target-view="managed-workers"
-                            onclick="adminGo('agent','managed-workers')">Managed workers</button>
+                            onclick="adminGo('pricing','payg-pricing')">Service rates (PAYG)</button>
                     </div>
                 </div>
                 <!-- 1. Career & partners -->
@@ -706,8 +707,6 @@
                         <i class="fa-solid fa-chevron-right nav-caret"></i>
                     </button>
                     <div class="nav-group-panel" id="nav-panel-platform">
-                        <button type="button" class="nav-sub-btn" data-hub="pricing"
-                            onclick="adminGo('pricing')">Pricing &amp; tiers</button>
                         <button type="button" class="nav-sub-btn" data-hub="publish" onclick="adminGo('publish')">Social
                             publishing</button>
                         <button type="button" class="nav-sub-btn" data-hub="monitor" onclick="adminGo('monitor')">Ops
@@ -1514,28 +1513,28 @@
                                 <h3 class="text-sm font-semibold text-white flex items-center gap-2"><span
                                         class="text-emerald-400 font-mono text-xs">1</span> Create HTML email campaign
                                 </h3>
-                                <input id="emcName" placeholder="Campaign name (internal)"
+                                <input id="emcNameLegacy" placeholder="Campaign name (internal)"
                                     class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
-                                <input id="emcSubject" placeholder="Subject line"
+                                <input id="emcSubjectLegacy" placeholder="Subject line"
                                     class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
                                 <div>
                                     <label class="text-[10px] text-slate-500 uppercase">HTML body (allowed).
                                         Placeholders: {{name}} {{firstName}} {{email}} {{ctaUrl}}</label>
-                                    <textarea id="emcBody" rows="10"
+                                    <textarea id="emcBodyLegacy" rows="10"
                                         placeholder="&lt;p&gt;Hi {{firstName}},&lt;/p&gt;&#10;&lt;p&gt;We help companies expand into Nigeria…&lt;/p&gt;&#10;&lt;p&gt;&lt;a href=&quot;{{ctaUrl}}&quot;&gt;Book a call&lt;/a&gt;&lt;/p&gt;"
                                         class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono"></textarea>
                                 </div>
                                 <div class="grid md:grid-cols-2 gap-2">
-                                    <input id="emcCta" placeholder="CTA URL"
+                                    <input id="emcCtaLegacy" placeholder="CTA URL"
                                         value="https://thevictorias.com.ng/interest"
                                         class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
-                                    <input id="emcFromName" placeholder="From name (e.g. The Victorias)"
+                                    <input id="emcFromNameLegacy" placeholder="From name (e.g. The Victorias)"
                                         class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
                                 </div>
                                 <button type="button" onclick="adminCreateEmailCampaign()"
                                     class="text-xs px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold">Save
                                     draft campaign</button>
-                                <p id="emcCreateMsg" class="text-[11px] text-slate-400"></p>
+                                <p id="emcCreateMsgLegacy" class="text-[11px] text-slate-400"></p>
                             </div>
 
                             <!-- Step 2: Recipients -->
@@ -1543,21 +1542,21 @@
                                 <h3 class="text-sm font-semibold text-white flex items-center gap-2"><span
                                         class="text-emerald-400 font-mono text-xs">2</span> Import <em>our</em>
                                     prospects (CSV)</h3>
-                                <input id="emcActiveId" placeholder="campaignId (from step 1 or list below)"
+                                <input id="emcActiveIdLegacy" placeholder="campaignId (from step 1 or list below)"
                                     class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono" />
                                 <div class="grid md:grid-cols-2 gap-3">
                                     <div class="border border-slate-800 rounded-lg p-3 space-y-2">
                                         <p class="text-[11px] text-slate-400 font-semibold">Upload CSV</p>
                                         <p class="text-[10px] text-slate-500">Columns: email, name, phone, company
                                             (header row optional). One contact per line.</p>
-                                        <input type="file" id="emcCsvFile" accept=".csv,text/csv,text/plain"
+                                        <input type="file" id="emcCsvFileLegacy" accept=".csv,text/csv,text/plain"
                                             class="block w-full text-xs text-slate-300" />
                                         <button type="button" onclick="adminImportEmailCsv()"
                                             class="text-xs px-3 py-2 rounded-lg bg-indigo-600 text-white">Import CSV
                                             into campaign</button>
                                     </div>
                                 </div>
-                                <p id="emcImportMsg" class="text-[11px] text-slate-400"></p>
+                                <p id="emcImportMsgLegacy" class="text-[11px] text-slate-400"></p>
                             </div>
 
                             <!-- Step 3: Send -->
@@ -1576,7 +1575,7 @@
                                     <button type="button" onclick="adminPauseEmailCampaign()"
                                         class="text-xs px-3 py-2 rounded-lg bg-slate-700 text-white">Pause</button>
                                 </div>
-                                <p id="emcBatchMsg" class="text-[11px] text-slate-400"></p>
+                                <p id="emcBatchMsgLegacy" class="text-[11px] text-slate-400"></p>
                             </div>
 
                             <!-- List -->
@@ -1594,7 +1593,7 @@
                                             <th></th>
                                         </tr>
                                     </thead>
-                                    <tbody id="emcTable" class="text-slate-300"></tbody>
+                                    <tbody id="emcTableLegacy" class="text-slate-300"></tbody>
                                 </table>
                             </div>
                         </div>
@@ -3956,8 +3955,8 @@
                             Approvals</button>
                         <button class="agent-subview-link" data-target-view="agent-access-control">Access &amp;
                             Credentials</button>
-                        <button class="agent-subview-link" data-target-view="agent-subscriptions">Subscriptions</button>
-                        <button class="agent-subview-link" data-target-view="agent-quotas">Quota Monitor</button>
+                        <!-- removed: agent-subscriptions (legacy tiers) -->
+                        <!-- removed: agent-quotas (legacy tiers) -->
                         <button class="agent-subview-link" data-target-view="agent-usage">Usage Reports</button>
                         <button class="agent-subview-link" data-target-view="agent-compliance">Compliance
                             Logs</button>
@@ -6401,9 +6400,9 @@
                 <div class="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-5">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h2 class="text-xl font-bold text-white">Pricing, Tiers &amp; Add-ons</h2>
-                            <p class="text-xs text-slate-400 mt-1 max-w-2xl">One place for Ops tiers, Digital tiers,
-                                add-on catalog, and client assignment. Homepage reads from here.</p>
+                            <h2 class="text-xl font-bold text-white">Pricing (Pay-as-you-go)</h2>
+                            <p class="text-xs text-slate-400 mt-1 max-w-2xl">Unit rates, FX, and Career Hub prices.
+                                Subscription tiers are retired — use Service rates (PAYG) in the sidebar.</p>
                             <p id="pricingLoadStatus" class="text-xs text-slate-400 mt-1"></p>
                         </div>
                         <div class="flex flex-wrap gap-2 items-end">
@@ -6847,6 +6846,684 @@
             </section>
 
 
+
+
+
+            <!-- ===== Staff / PAYG / AI Workforce / Platform secrets (moved inside main) ===== -->
+            <!-- ===== Staff / PAYG / AI Workforce views ===== -->
+            <div id="view-staff-access" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-white">Staff &amp; access</h2>
+                    <span class="text-[10px] font-mono text-slate-500">Super admin only</span>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0">
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-auto">
+                        <h3 class="text-sm font-medium text-emerald-400 mb-2">Create support admin</h3>
+                        <div class="space-y-2 text-sm">
+                            <input id="staffEmail" type="email" placeholder="email@thevictorias.com.ng"
+                                class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
+                            <input id="staffName" type="text" placeholder="Display name"
+                                class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
+                            <input id="staffPassword" type="password" placeholder="Password (min 10)"
+                                class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
+                            <div id="staffPermChecks" class="grid grid-cols-2 gap-1 text-[11px] max-h-40 overflow-auto">
+                            </div>
+                            <button type="button" onclick="vicCreateSupport()"
+                                class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-2 rounded">Create
+                                support admin</button>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-auto">
+                        <div class="mb-4 p-3 border border-slate-800 rounded-lg bg-slate-950/50">
+                            <h3 class="text-sm font-medium text-amber-400 mb-1">Your MFA (authenticator)</h3>
+                            <p id="mfaStatusLine" class="text-xs text-slate-400 mb-2">…</p>
+                            <div class="flex flex-wrap gap-2 mb-2">
+                                <button type="button" onclick="vicMfaStart()"
+                                    class="text-xs bg-slate-800 border border-slate-700 px-2 py-1 rounded">Generate
+                                    secret</button>
+                                <input id="mfaConfirmCode" placeholder="6-digit code"
+                                    class="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs font-mono w-28" />
+                                <button type="button" onclick="vicMfaConfirm()"
+                                    class="text-xs bg-emerald-700 text-white px-2 py-1 rounded">Confirm enable</button>
+                                <button type="button" onclick="vicMfaDisable()"
+                                    class="text-xs bg-red-900/40 text-red-300 px-2 py-1 rounded">Disable</button>
+                            </div>
+                            <pre id="mfaSecretBox"
+                                class="text-[10px] text-slate-500 whitespace-pre-wrap break-all"></pre>
+                            <pre id="mfaOtpauth" class="text-[10px] text-slate-600 whitespace-pre-wrap break-all"></pre>
+                        </div>
+                        <div class="flex justify-between mb-2">
+                            <h3 class="text-sm font-medium text-white">Team</h3>
+                            <button type="button" onclick="vicLoadStaff()" class="text-xs text-sky-400">Refresh</button>
+                        </div>
+                        <table class="w-full text-xs">
+                            <thead>
+                                <tr class="text-slate-500 text-left">
+                                    <th class="p-1">Email</th>
+                                    <th>Role</th>
+                                    <th>Perms</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="staffTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-outbound-email" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
+                <h2 class="text-lg font-semibold text-white">Outbound email identities</h2>
+                <p class="text-xs text-slate-400">Set which address is used for campaigns, noreply, support, billing,
+                    etc.</p>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2 text-sm">
+                        <input id="obKey" placeholder="key: campaigns | noreply | support | billing"
+                            class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs" />
+                        <input id="obLabel" placeholder="Label"
+                            class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
+                        <input id="obFromName" placeholder="From name"
+                            class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
+                        <input id="obFromEmail" type="email" placeholder="from@thevictorias.com.ng"
+                            class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
+                        <input id="obReplyTo" type="email" placeholder="Reply-To (optional)"
+                            class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
+                        <input id="obPurpose" placeholder="Purpose note"
+                            class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
+                        <button type="button" onclick="vicSaveOutbound()"
+                            class="bg-emerald-600 text-white text-xs px-3 py-2 rounded">Save identity</button>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-auto">
+                        <button type="button" onclick="vicLoadOutbound()"
+                            class="text-xs text-sky-400 mb-2">Refresh</button>
+                        <tbody id="obTableWrap">
+                            <table class="w-full text-xs">
+                                <thead>
+                                    <tr class="text-slate-500 text-left">
+                                        <th class="p-1">Key</th>
+                                        <th>From</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="obTable"></tbody>
+                            </table>
+                        </tbody>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-ai-workforce" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
+                <div class="flex flex-wrap items-center gap-2 justify-between">
+                    <h2 class="text-lg font-semibold text-white">AI Workforce</h2>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="vicAiEnsure()"
+                            class="text-xs bg-slate-800 border border-slate-700 px-2 py-1 rounded">Ensure
+                            defaults</button>
+                        <button type="button" onclick="vicAiTick()"
+                            class="text-xs bg-slate-800 border border-slate-700 px-2 py-1 rounded">Run Admin Ops
+                            tick</button>
+                        <button type="button" onclick="vicAiKill(true)"
+                            class="text-xs bg-red-900/50 border border-red-800 px-2 py-1 rounded text-red-300">Pause all
+                            AI</button>
+                        <button type="button" onclick="vicAiKill(false)"
+                            class="text-xs bg-emerald-900/40 border border-emerald-800 px-2 py-1 rounded text-emerald-300">Resume
+                            AI</button>
+                        <button type="button" onclick="vicLoadAiWorkforce()"
+                            class="text-xs text-sky-400">Refresh</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-3 flex-1 min-h-0">
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 overflow-auto xl:col-span-2">
+                        <h3 class="text-xs font-mono text-slate-400 mb-2">OFFICES &amp; WORKERS</h3>
+                        <div id="aiDeptBoard" class="space-y-3"></div>
+                        <div class="mt-3 pt-3 border-t border-slate-800 grid grid-cols-2 gap-2 text-xs">
+                            <input id="newDeptId" placeholder="new office id"
+                                class="bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono" />
+                            <input id="newDeptName" placeholder="Office name"
+                                class="bg-slate-950 border border-slate-800 rounded px-2 py-1" />
+                            <button type="button" onclick="vicAiAddDept()"
+                                class="bg-emerald-700 text-white rounded py-1">Add office</button>
+                            <div class="flex gap-1">
+                                <input id="addWorkerDept" placeholder="dept id"
+                                    class="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono" />
+                                <button type="button" onclick="vicAiAddWorker()"
+                                    class="bg-sky-800 text-white rounded px-2">+ Worker</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="space-y-3 overflow-auto">
+                        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                            <h3 class="text-xs font-mono text-slate-400 mb-2">QUALITY</h3>
+                            <div id="aiQualityBox" class="text-xs text-slate-300 space-y-1"></div>
+                        </div>
+                        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                            <h3 class="text-xs font-mono text-slate-400 mb-2">RESOURCE REQUESTS</h3>
+                            <div id="aiResBox" class="text-xs space-y-2"></div>
+                            <textarea id="aiFulfillItems" rows="3"
+                                placeholder='Fulfill JSON items e.g. {"brandKit":"..."}'
+                                class="w-full mt-2 bg-slate-950 border border-slate-800 rounded p-2 text-[11px] font-mono"></textarea>
+                            <input id="aiFulfillId" placeholder="requestId"
+                                class="w-full mt-1 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono text-xs" />
+                            <button type="button" onclick="vicAiFulfill()"
+                                class="mt-1 text-xs bg-emerald-700 text-white px-2 py-1 rounded">Fulfill &amp;
+                                analyse</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-payg-pricing" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
+                <h2 class="text-lg font-semibold text-white">Pay-as-you-go rates</h2>
+                <p class="text-xs text-slate-400">No subscription tiers. Unit prices per service. Managed monthly plans
+                    are separate.</p>
+                <div class="flex gap-2">
+                    <button type="button" onclick="vicLoadPayg()" class="text-xs text-sky-400">Refresh</button>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0 overflow-auto">
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                        <h3 class="text-sm text-emerald-400 mb-2">Service rates</h3>
+                        <table class="w-full text-xs">
+                            <thead>
+                                <tr class="text-slate-500 text-left">
+                                    <th class="p-1">Service</th>
+                                    <th>Unit</th>
+                                    <th>NGN</th>
+                                    <th>USD</th>
+                                </tr>
+                            </thead>
+                            <tbody id="paygServiceTable"></tbody>
+                        </table>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                        <h3 class="text-sm text-emerald-400 mb-2">Managed monthly plans</h3>
+                        <table class="w-full text-xs">
+                            <thead>
+                                <tr class="text-slate-500 text-left">
+                                    <th class="p-1">Plan</th>
+                                    <th>Hours</th>
+                                    <th>NGN</th>
+                                    <th>USD</th>
+                                </tr>
+                            </thead>
+                            <tbody id="paygPlanTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-managed-workers" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
+                <h2 class="text-lg font-semibold text-white">Managed workers (client assignments)</h2>
+                <p class="text-xs text-slate-400">Assign a monthly managed capacity so your team/AI runs work for a
+                    client.</p>
+                <div
+                    class="bg-slate-900 border border-slate-800 rounded-xl p-4 grid grid-cols-1 md:grid-cols-4 gap-2 text-sm">
+                    <input id="mwClientId" placeholder="Client ID"
+                        class="bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
+                    <input id="mwPlanKey" placeholder="Plan key e.g. managed_growth"
+                        class="bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs" />
+                    <input id="mwNotes" placeholder="Notes"
+                        class="bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
+                    <button type="button" onclick="vicAssignManaged()"
+                        class="bg-emerald-600 text-white rounded text-xs">Assign plan</button>
+                </div>
+                <button type="button" onclick="vicLoadManaged()" class="text-xs text-sky-400">Refresh
+                    assignments</button>
+                <div class="overflow-auto flex-1 bg-slate-900 border border-slate-800 rounded-xl p-2">
+                    <table class="w-full text-xs">
+                        <thead>
+                            <tr class="text-slate-500 text-left">
+                                <th class="p-1">Assignment</th>
+                                <th>Client</th>
+                                <th>Plan</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="mwTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <script>
+                (function () {
+                    function toast(m, k) {
+                        if (typeof showToast === "function") showToast(m, k || "info");
+                        else console.log(m);
+                    }
+                    function bridge(action, payload) {
+                        return executeSecureBridgeCall("agent", action, payload || {});
+                    }
+                    function esc(s) {
+                        return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+                    }
+
+                    var PERMS = ["career", "career_money", "clients", "documents", "approvals", "campaigns", "campaigns_send", "leads", "social", "publish", "academy", "whatsapp", "pricing", "ai_providers", "ai_workforce", "ai_workforce_control", "monitor", "integrations", "notifications", "outbound_email", "billing_view", "billing_manage"];
+
+                    window.vicLoadStaff = async function () {
+                        var res = await bridge("admin-list-staff", {});
+                        var box = document.getElementById("staffPermChecks");
+                        if (box && !box.dataset.ready) {
+                            box.innerHTML = PERMS.map(function (p) {
+                                return '<label class="flex items-center gap-1"><input type="checkbox" class="staff-perm" value="' + p + '"/> ' + p + '</label>';
+                            }).join("");
+                            box.dataset.ready = "1";
+                        }
+                        var tb = document.getElementById("staffTable");
+                        if (!tb) return;
+                        var rows = (res && res.staff) || [];
+                        tb.innerHTML = rows.map(function (s) {
+                            return "<tr class='border-t border-slate-800'><td class='p-1 font-mono text-[10px]'>" + esc(s.email) + "</td><td>" + esc(s.role) +
+                                "</td><td class='text-[10px] text-slate-400'>" + esc((s.permissions || []).slice(0, 6).join(", ")) +
+                                "</td><td>" + (s.role === "support" ? "<button type='button' class='text-red-400' data-del='" + esc(s.email) + "'>Delete</button>" : "") + "</td></tr>";
+                        }).join("") || "<tr><td class='p-2 text-slate-500'>No staff</td></tr>";
+                        tb.querySelectorAll("[data-del]").forEach(function (b) {
+                            b.onclick = async function () {
+                                if (!confirm("Delete " + b.getAttribute("data-del") + "?")) return;
+                                var r = await bridge("admin-delete-support", { email: b.getAttribute("data-del") });
+                                toast(r.message || (r.success ? "Deleted" : "Failed"), r.success ? "success" : "error");
+                                vicLoadStaff();
+                            };
+                        });
+                    };
+                    window.vicCreateSupport = async function () {
+                        var perms = [];
+                        document.querySelectorAll(".staff-perm:checked").forEach(function (c) { perms.push(c.value); });
+                        var r = await bridge("admin-create-support", {
+                            email: (document.getElementById("staffEmail") || {}).value,
+                            name: (document.getElementById("staffName") || {}).value,
+                            password: (document.getElementById("staffPassword") || {}).value,
+                            permissions: perms
+                        });
+                        toast(r.message || (r.success ? "Created" : "Failed"), r.success ? "success" : "error");
+                        if (r.success) vicLoadStaff();
+                    };
+
+                    window.vicLoadOutbound = async function () {
+                        var r = await bridge("admin-list-outbound-emails", {});
+                        var tb = document.getElementById("obTable");
+                        if (!tb) return;
+                        tb.innerHTML = ((r && r.identities) || []).map(function (i) {
+                            return "<tr class='border-t border-slate-800'><td class='p-1 font-mono'>" + esc(i.key) + "</td><td>" + esc(i.fromName) + " &lt;" + esc(i.fromEmail) + "&gt;</td>" +
+                                "<td><button type='button' class='text-red-400' data-k='" + esc(i.key) + "'>Del</button></td></tr>";
+                        }).join("") || "<tr><td class='p-2 text-slate-500'>None yet</td></tr>";
+                        tb.querySelectorAll("[data-k]").forEach(function (b) {
+                            b.onclick = async function () {
+                                await bridge("admin-delete-outbound-email", { key: b.getAttribute("data-k") });
+                                vicLoadOutbound();
+                            };
+                        });
+                    };
+                    window.vicSaveOutbound = async function () {
+                        var r = await bridge("admin-set-outbound-email", {
+                            key: (document.getElementById("obKey") || {}).value,
+                            label: (document.getElementById("obLabel") || {}).value,
+                            fromName: (document.getElementById("obFromName") || {}).value,
+                            fromEmail: (document.getElementById("obFromEmail") || {}).value,
+                            replyTo: (document.getElementById("obReplyTo") || {}).value,
+                            purpose: (document.getElementById("obPurpose") || {}).value
+                        });
+                        toast(r.message || (r.success ? "Saved" : "Failed"), r.success ? "success" : "error");
+                        if (r.success) vicLoadOutbound();
+                    };
+
+                    window.vicLoadPayg = async function () {
+                        var r = await bridge("agent-list-payg-services", {});
+                        var st = document.getElementById("paygServiceTable");
+                        var pt = document.getElementById("paygPlanTable");
+                        if (st) {
+                            st.innerHTML = ((r && r.services) || []).map(function (s) {
+                                return "<tr class='border-t border-slate-800'><td class='p-1'>" + esc(s.label) + " <span class='text-slate-500 font-mono text-[10px]'>" + esc(s.key) + "</span></td><td>" + esc(s.unit) + "</td><td>" + esc(s.priceNgn) + "</td><td>" + esc(s.priceUsd) + "</td></tr>";
+                            }).join("");
+                        }
+                        if (pt) {
+                            pt.innerHTML = ((r && r.managedPlans) || []).map(function (m) {
+                                return "<tr class='border-t border-slate-800'><td class='p-1'>" + esc(m.label) + " <span class='font-mono text-[10px] text-slate-500'>" + esc(m.key) + "</span></td><td>" + esc(m.hoursPerMonth) + "</td><td>" + esc(m.priceNgn) + "</td><td>" + esc(m.priceUsd) + "</td></tr>";
+                            }).join("");
+                        }
+                    };
+
+                    window.vicLoadManaged = async function () {
+                        var r = await bridge("agent-list-managed-workers", {});
+                        var tb = document.getElementById("mwTable");
+                        if (!tb) return;
+                        tb.innerHTML = ((r && r.assignments) || []).map(function (a) {
+                            return "<tr class='border-t border-slate-800'><td class='p-1 font-mono text-[10px]'>" + esc(a.assignmentId) + "</td><td>" + esc(a.clientId) + "</td><td>" + esc(a.label || a.planKey) + "</td><td>" + esc(a.status) + "</td>" +
+                                "<td>" + (a.status === "active" ? "<button type='button' data-c='" + esc(a.assignmentId) + "' class='text-red-400'>Cancel</button>" : "") + "</td></tr>";
+                        }).join("") || "<tr><td class='p-2 text-slate-500'>No assignments</td></tr>";
+                        tb.querySelectorAll("[data-c]").forEach(function (b) {
+                            b.onclick = async function () {
+                                await bridge("agent-cancel-managed-worker", { assignmentId: b.getAttribute("data-c") });
+                                vicLoadManaged();
+                            };
+                        });
+                    };
+                    window.vicAssignManaged = async function () {
+                        var r = await bridge("agent-assign-managed-worker", {
+                            clientId: (document.getElementById("mwClientId") || {}).value,
+                            planKey: (document.getElementById("mwPlanKey") || {}).value,
+                            notes: (document.getElementById("mwNotes") || {}).value
+                        });
+                        toast(r.message || (r.success ? "Assigned" : "Failed"), r.success ? "success" : "error");
+                        if (r.success) vicLoadManaged();
+                    };
+
+                    window.vicLoadAiWorkforce = async function () {
+                        var r = await bridge("agent-ai-list-departments", {});
+                        var board = document.getElementById("aiDeptBoard");
+                        if (board) {
+                            board.innerHTML = ((r && r.departments) || []).map(function (d) {
+                                var workers = (d.workers || []).map(function (w) {
+                                    return "<div class='flex justify-between text-[11px] py-0.5 border-t border-slate-800/80'><span>" + esc(w.name) + " <span class='text-slate-500'>" + esc(w.status) + "</span></span>" +
+                                        "<span>Q:" + (w.qualityScore != null ? w.qualityScore : "—") + " <button type='button' class='text-red-400 ml-1' data-dw='" + esc(w.workerId) + "'>✕</button></span></div>";
+                                }).join("");
+                                return "<div class='border border-slate-800 rounded-lg p-2'><div class='flex justify-between text-sm font-medium'><span>" + esc(d.name) + " <span class='font-mono text-[10px] text-slate-500'>" + esc(d.departmentId) + "</span></span>" +
+                                    (["quality", "admin_ops"].indexOf(d.departmentId) < 0 ? "<button type='button' class='text-red-400 text-[10px]' data-dd='" + esc(d.departmentId) + "'>Remove office</button>" : "") +
+                                    "</div><div class='text-[10px] text-slate-500 mb-1'>" + esc(d.description || "") + "</div>" + workers + "</div>";
+                            }).join("") || "<p class='text-slate-500 text-xs'>No departments — click Ensure defaults</p>";
+                            board.querySelectorAll("[data-dd]").forEach(function (b) {
+                                b.onclick = async function () {
+                                    if (!confirm("Delete office " + b.getAttribute("data-dd") + "?")) return;
+                                    await bridge("agent-ai-delete-department", { departmentId: b.getAttribute("data-dd") });
+                                    vicLoadAiWorkforce();
+                                };
+                            });
+                            board.querySelectorAll("[data-dw]").forEach(function (b) {
+                                b.onclick = async function () {
+                                    await bridge("agent-ai-delete-worker", { workerId: b.getAttribute("data-dw") });
+                                    vicLoadAiWorkforce();
+                                };
+                            });
+                        }
+                        var q = await bridge("agent-ai-quality-report", { limit: 8 });
+                        var qb = document.getElementById("aiQualityBox");
+                        if (qb) {
+                            qb.innerHTML = ((q && q.reviews) || []).slice(0, 8).map(function (x) {
+                                return "<div class='border-b border-slate-800 py-1'><span class='text-emerald-400'>" + esc(x.score) + "</span> " + esc(x.departmentId) + "/" + esc(x.workerId) + " — " + esc((x.feedback || "").slice(0, 80)) + "</div>";
+                            }).join("") || "<span class='text-slate-500'>No reviews yet</span>";
+                        }
+                        var rr = await bridge("agent-ai-list-resource-requests", { status: "pending" });
+                        var rb = document.getElementById("aiResBox");
+                        if (rb) {
+                            rb.innerHTML = ((rr && rr.requests) || []).map(function (x) {
+                                return "<div class='border border-slate-800 rounded p-2'><div class='font-medium'>" + esc(x.title) + "</div><div class='text-slate-500'>" + esc(x.type) + " · " + esc(x.requestId) + "</div><div>" + esc((x.description || "").slice(0, 120)) + "</div>" +
+                                    "<button type='button' class='text-sky-400 mt-1' data-rid='" + esc(x.requestId) + "'>Use id</button></div>";
+                            }).join("") || "<span class='text-slate-500'>No pending requests</span>";
+                            rb.querySelectorAll("[data-rid]").forEach(function (b) {
+                                b.onclick = function () {
+                                    var el = document.getElementById("aiFulfillId");
+                                    if (el) el.value = b.getAttribute("data-rid");
+                                };
+                            });
+                        }
+                    };
+                    window.vicAiEnsure = async function () {
+                        var r = await bridge("agent-ai-ensure-departments", {});
+                        toast(r.success ? "Defaults ready" : (r.message || "Failed"), r.success ? "success" : "error");
+                        vicLoadAiWorkforce();
+                    };
+                    window.vicAiTick = async function () {
+                        var r = await bridge("agent-ai-admin-ops-tick", {});
+                        toast(r.success ? ("Tick: " + ((r.actions && r.actions.length) || 0) + " actions") : (r.message || "Failed"), r.success ? "success" : "error");
+                        vicLoadAiWorkforce();
+                    };
+                    window.vicAiKill = async function (paused) {
+                        var r = await bridge("admin-kill-switch-ai", { paused: !!paused });
+                        toast(r.success ? (paused ? "AI paused" : "AI resumed") : (r.message || "Failed"), r.success ? "success" : "error");
+                    };
+                    window.vicAiAddDept = async function () {
+                        var r = await bridge("agent-ai-add-department", {
+                            departmentId: (document.getElementById("newDeptId") || {}).value,
+                            name: (document.getElementById("newDeptName") || {}).value
+                        });
+                        toast(r.message || (r.success ? "Office added" : "Failed"), r.success ? "success" : "error");
+                        if (r.success) vicLoadAiWorkforce();
+                    };
+                    window.vicAiAddWorker = async function () {
+                        var r = await bridge("agent-ai-add-worker", { departmentId: (document.getElementById("addWorkerDept") || {}).value });
+                        toast(r.message || (r.success ? "Worker added" : "Failed"), r.success ? "success" : "error");
+                        if (r.success) vicLoadAiWorkforce();
+                    };
+                    window.vicAiFulfill = async function () {
+                        var raw = (document.getElementById("aiFulfillItems") || {}).value || "{}";
+                        var items;
+                        try { items = JSON.parse(raw); } catch (e) { return toast("Items must be JSON", "error"); }
+                        var r = await bridge("agent-ai-fulfill-resource", {
+                            requestId: (document.getElementById("aiFulfillId") || {}).value,
+                            items: items
+                        });
+                        toast(r.success ? ("Analysed: " + ((r.analysis && r.analysis.summary) || "ok")) : (r.message || "Failed"), r.success ? "success" : "error");
+                        if (r.success) vicLoadAiWorkforce();
+                    };
+
+                    // Hook adminGo to load data
+                    var _ago = window.adminGo;
+                    if (typeof _ago === "function") {
+                        window.adminGo = function (hub, view) {
+                            var r = _ago(hub, view);
+                            setTimeout(function () {
+                                if (view === "staff-access") vicLoadStaff();
+                                if (view === "outbound-email") vicLoadOutbound();
+                                if (view === "ai-workforce") vicLoadAiWorkforce();
+                                if (view === "payg-pricing") vicLoadPayg();
+                                if (view === "managed-workers") vicLoadManaged();
+                            }, 50);
+                            return r;
+                        };
+                    }
+                })();
+            </script>
+
+
+            <script>
+                (function () {
+                    // Show MFA field when server asks
+                    var _fetch = window.fetch;
+                    // Patch login result handling via wrapping executeMultiFactorLogin is already async;
+                    // observe showToast/alerts: re-bind after login fails
+                    var orig = window.executeMultiFactorLogin;
+                    if (typeof orig === "function" && !window.__mfaLoginPatched) {
+                        window.__mfaLoginPatched = true;
+                        window.executeMultiFactorLogin = async function (event) {
+                            if (event && event.preventDefault) event.preventDefault();
+                            try {
+                                var r = await orig(event);
+                                return r;
+                            } catch (e) {
+                                throw e;
+                            }
+                        };
+                    }
+                    // After each login attempt the original function alerts; we also scan response by wrapping fetch once for auth
+                    if (!window.__mfaFetchPatch) {
+                        window.__mfaFetchPatch = true;
+                        var realFetch = window.fetch.bind(window);
+                        window.fetch = async function (url, opts) {
+                            var res = await realFetch(url, opts);
+                            try {
+                                var clone = res.clone();
+                                var ct = (res.headers && res.headers.get && res.headers.get("content-type")) || "";
+                                if (opts && opts.body && String(opts.body).indexOf('"action":"login"') >= 0) {
+                                    var text = await clone.text();
+                                    var js = text.indexOf("{");
+                                    var data = JSON.parse(js >= 0 ? text.slice(js) : text || "{}");
+                                    if (data && data.mfaRequired) {
+                                        var w = document.getElementById("loginMfaWrap");
+                                        if (w) w.classList.remove("hidden");
+                                        if (typeof showToast === "function") showToast(data.message || "Enter MFA code", "info");
+                                        else alert(data.message || "Enter MFA code");
+                                    }
+                                }
+                            } catch (_) { }
+                            return res;
+                        };
+                    }
+                })();
+            </script>
+
+
+            <script>
+                (function () {
+                    /** Map nav data-target-view / hub → permission */
+                    var VIEW_PERM = {
+                        "career-users": "career", "career-earnings": "career_money", "career-settlements": "career_money",
+                        "career-messages": "career", "career-elevation": "career", "career-complaints": "career",
+                        "career-admin-tools": "career", "career-teams": "career", "career-campaigns": "campaigns",
+                        "career-vic-email-list": "campaigns", "career-vic-email-create": "campaigns", "career-vic-email-send": "campaigns_send",
+                        "career-vic-email-audience": "campaigns", "career-vic-leads": "leads", "career-ai-autopilot": "campaigns",
+                        "staff-access": "__super__", "platform-secrets": "__super__", "outbound-email": "outbound_email", "ai-workforce": "ai_workforce",
+                        "payg-pricing": "billing_view", "managed-workers": "billing_manage",
+                        "agent-clients": "clients", "agent-docs": "documents", "agent-doc-studio": "documents",
+                        "agent-approvals": "approvals", "agent-whatsapp": "whatsapp", "agent-social-calendar": "social",
+                        "publish-queue": "publish", "publish-connections": "publish", "leads-matrix": "leads",
+                        "assessment-courses": "academy", "assessment-students": "academy",
+                        "monitor-jobs": "monitor", "monitor-overview": "monitor"
+                    };
+                    function role() { return window.VIC_ADMIN_ROLE || localStorage.getItem("VIC_ADMIN_ROLE") || "super"; }
+                    function perms() {
+                        try { return window.VIC_ADMIN_PERMISSIONS || JSON.parse(localStorage.getItem("VIC_ADMIN_PERMISSIONS") || "[]"); }
+                        catch (_) { return []; }
+                    }
+                    function can(view) {
+                        if (role() === "super") return true;
+                        var need = VIEW_PERM[view];
+                        if (!need) return true;
+                        if (need === "__super__") return false;
+                        return perms().indexOf(need) >= 0;
+                    }
+                    window.vicApplyNavPermissions = function () {
+                        document.querySelectorAll(".nav-sub-btn[data-target-view]").forEach(function (btn) {
+                            var v = btn.getAttribute("data-target-view");
+                            if (!can(v)) {
+                                btn.classList.add("hidden");
+                                btn.style.display = "none";
+                            } else {
+                                btn.classList.remove("hidden");
+                                btn.style.display = "";
+                            }
+                        });
+                        // Hide empty groups
+                        document.querySelectorAll(".nav-group").forEach(function (g) {
+                            var visibles = g.querySelectorAll(".nav-sub-btn:not(.hidden)");
+                            var any = false;
+                            visibles.forEach(function (b) { if (b.style.display !== "none") any = true; });
+                            // count without hidden class
+                            var count = 0;
+                            g.querySelectorAll(".nav-sub-btn").forEach(function (b) {
+                                if (!b.classList.contains("hidden") && b.style.display !== "none") count++;
+                            });
+                            g.style.display = count ? "" : "none";
+                        });
+                    };
+                    // Apply after login when dashboard shown
+                    var obs = new MutationObserver(function () {
+                        var main = document.getElementById("mainDashboardView");
+                        if (main && !main.classList.contains("hidden")) {
+                            try { vicApplyNavPermissions(); } catch (_) { }
+                        }
+                    });
+                    if (document.body) obs.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class"] });
+                    document.addEventListener("DOMContentLoaded", function () {
+                        setTimeout(function () { try { vicApplyNavPermissions(); } catch (_) { } }, 500);
+                    });
+                })();
+            </script>
+            <script>
+                (function () {
+                    function toast(m, k) {
+                        if (typeof showToast === "function") showToast(m, k || "info");
+                        else console.log(m);
+                    }
+                    function bridge(a, p) { return executeSecureBridgeCall("agent", a, p || {}); }
+                    window.vicMfaStart = async function () {
+                        var r = await bridge("admin-mfa-setup-start", {});
+                        if (!r || !r.success) return toast((r && r.message) || "Failed", "error");
+                        var el = document.getElementById("mfaSecretBox");
+                        if (el) el.textContent = "Secret: " + r.secret + "\nAdd to authenticator, then confirm.";
+                        var oa = document.getElementById("mfaOtpauth");
+                        if (oa) oa.textContent = r.otpauth || "";
+                        toast("MFA secret generated", "success");
+                    };
+                    window.vicMfaConfirm = async function () {
+                        var code = (document.getElementById("mfaConfirmCode") || {}).value;
+                        var r = await bridge("admin-mfa-setup-confirm", { mfaCode: code });
+                        toast((r && r.message) || (r && r.success ? "Enabled" : "Failed"), r && r.success ? "success" : "error");
+                        vicMfaStatus();
+                    };
+                    window.vicMfaDisable = async function () {
+                        var code = (document.getElementById("mfaConfirmCode") || {}).value;
+                        var r = await bridge("admin-mfa-disable", { mfaCode: code });
+                        toast((r && r.message) || (r && r.success ? "Disabled" : "Failed"), r && r.success ? "success" : "error");
+                        vicMfaStatus();
+                    };
+                    window.vicMfaStatus = async function () {
+                        var r = await bridge("admin-mfa-status", {});
+                        var s = document.getElementById("mfaStatusLine");
+                        if (s) s.textContent = r && r.mfaEnabled ? "MFA is ON for your account" : "MFA is OFF";
+                    };
+                    var _ls = window.vicLoadStaff;
+                    window.vicLoadStaff = async function () {
+                        if (typeof _ls === "function") await _ls();
+                        try { await vicMfaStatus(); } catch (_) { }
+                    };
+                })();
+            </script>
+
+
+            <div id="view-platform-secrets" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                        <h2 class="text-lg font-semibold text-white">API keys &amp; secrets</h2>
+                        <p class="text-xs text-slate-400">Super admin only. Values are encrypted and <strong
+                                class="text-amber-400">never shown again</strong> after save. You can always overwrite
+                            with a new value.</p>
+                    </div>
+                    <button type="button" onclick="vicLoadPlatformSecrets()" class="text-xs text-sky-400">Refresh
+                        status</button>
+                </div>
+                <div class="bg-amber-950/30 border border-amber-800/40 rounded-lg p-3 text-xs text-amber-200/90">
+                    Setting a key requires your <strong>current admin password</strong> (and MFA on login if enabled).
+                    Secrets are not returned by the API — only whether each key is configured.
+                </div>
+                <div
+                    class="bg-slate-900 border border-slate-800 rounded-xl p-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                    <div>
+                        <label class="text-[10px] uppercase text-slate-500">Secret key</label>
+                        <select id="psKey"
+                            class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs"></select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] uppercase text-slate-500">Your password (confirm)</label>
+                        <input id="psPassword" type="password" autocomplete="current-password"
+                            class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs"
+                            placeholder="Required to save or clear" />
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="text-[10px] uppercase text-slate-500">New value (paste once)</label>
+                        <input id="psValue" type="password" autocomplete="off"
+                            class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs"
+                            placeholder="Will not be readable after save" />
+                    </div>
+                    <div class="md:col-span-2 flex gap-2">
+                        <button type="button" onclick="vicSavePlatformSecret()"
+                            class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-4 py-2 rounded">Save /
+                            overwrite</button>
+                        <button type="button" onclick="vicClearPlatformSecret()"
+                            class="bg-red-900/40 text-red-300 text-xs px-4 py-2 rounded border border-red-800">Clear</button>
+                    </div>
+                </div>
+                <div class="flex-1 overflow-auto bg-slate-900 border border-slate-800 rounded-xl p-2">
+                    <table class="w-full text-xs">
+                        <thead>
+                            <tr class="text-slate-500 text-left">
+                                <th class="p-2">Key</th>
+                                <th>Group</th>
+                                <th>Status</th>
+                                <th>Updated</th>
+                            </tr>
+                        </thead>
+                        <tbody id="psTable"></tbody>
+                    </table>
+                </div>
+            </div>
 
         </main>
     </div>
@@ -9250,7 +9927,7 @@
          view-publish-settings). -->
 
     <script>
-        let WEBAPP_URL = (function () { try { return localStorage.getItem('VIC_WEBAPP_URL') || 'https://app.thevictorias.com.ng'; } catch (_) { return 'https://app.thevictorias.com.ng'; } })();
+        let WEBAPP_URL = (function () { try { return localStorage.getItem('VIC_WEBAPP_URL') || 'https://victorias-backend.onrender.com'; } catch (_) { return 'https://app.thevictorias.com.ng'; } })();
         let SESSION_MASTER_TOKEN = localStorage.getItem('VIC_MASTER_TOKEN') || "";
         let CURRENT_ADMIN_IDENTITY = localStorage.getItem('VIC_ADMIN_EMAIL') || "Unauthenticated Session";
 
@@ -9880,7 +10557,7 @@
         })();
 
         async function executeSecureBridgeCall(systemTarget, actionTarget, analyticalPayload = {}, opts = {}) {
-            const url = (typeof WEBAPP_URL === "string" && WEBAPP_URL) || localStorage.getItem("VIC_WEBAPP_URL") || "https://app.thevictorias.com.ng";
+            const url = (typeof WEBAPP_URL === "string" && WEBAPP_URL) || localStorage.getItem("VIC_WEBAPP_URL") || "https://victorias-backend.onrender.com";
             if (!url) {
                 alert("Please enter your Web App URL in the login screen.");
                 return { success: false, message: "No endpoint URL" };
@@ -10011,43 +10688,65 @@
         });
 
         async function executeMultiFactorLogin(event) {
-            event.preventDefault();
-            const url = document.getElementById('webappUrl').value.trim();
-            const name = document.getElementById('loginName').value.trim();
-            const email = document.getElementById('loginEmail').value.trim();
-            const pass1 = document.getElementById('loginPass1').value.trim();
-            const pass2 = document.getElementById('loginPass2').value.trim();
-            const pass3 = document.getElementById('loginPass3').value.trim();
+            if (event && event.preventDefault) event.preventDefault();
+            const errBox = document.getElementById('loginErrorBox');
+            const btn = document.getElementById('loginSubmitBtn');
+            function showErr(msg) {
+                if (errBox) { errBox.textContent = msg; errBox.classList.remove('hidden'); }
+                else alert(msg);
+            }
+            if (errBox) errBox.classList.add('hidden');
+
+            let url = (document.getElementById('webappUrl') || {}).value || '';
+            url = String(url).trim().replace(/\/$/, '');
+            const email = String((document.getElementById('loginEmail') || {}).value || '').trim().toLowerCase();
+            const pass1 = String((document.getElementById('loginPass1') || {}).value || '').trim();
+            const mfaCode = (document.getElementById('loginMfa') && document.getElementById('loginMfa').value) || undefined;
 
             if (!url || !email || !pass1) {
-                alert("Gateway URL, email, and password are required.");
+                showErr('API URL, email, and password are required.');
+                return;
+            }
+            if (!/^https?:\/\//i.test(url)) {
+                showErr('API URL must start with https:// (e.g. https://victorias-backend.onrender.com)');
                 return;
             }
 
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Signing in…'; }
             try {
                 const response = await fetch(url, {
-                    method: "POST",
-                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({
-                        system: "auth",
-                        action: "login",
-                        name: name,
+                        system: 'auth',
+                        action: 'login',
                         email: email,
                         password: pass1,
-                        pass1: pass1,
-                        pass2: pass2 || undefined,
-                        pass3: pass3 || undefined,
-                        mfaCode: (document.getElementById("loginMfa") && document.getElementById("loginMfa").value) || undefined
+                        name: email,
+                        mfaCode: mfaCode || undefined
                     }),
-                    redirect: "follow"
+                    redirect: 'follow'
                 });
-
                 const text = await response.text();
-                const jsonStart = text.indexOf('{');
-                const result = JSON.parse(jsonStart !== -1 ? text.substring(jsonStart) : text || "{}");
+                let result = {};
+                try {
+                    const jsonStart = text.indexOf('{');
+                    result = JSON.parse(jsonStart !== -1 ? text.substring(jsonStart) : text || '{}');
+                } catch (parseErr) {
+                    showErr('Server returned non-JSON (HTTP ' + response.status + '). Check the API URL. Body: ' + text.slice(0, 120));
+                    return;
+                }
+
+                if (result.mfaRequired) {
+                    const w = document.getElementById('loginMfaWrap');
+                    if (w) w.classList.remove('hidden');
+                    showErr(result.message || 'Enter your MFA code.');
+                    return;
+                }
 
                 if (result.success && result.token) {
                     SESSION_MASTER_TOKEN = result.token;
+                    const displayName = result.name || email;
                     try {
                         localStorage.setItem('VIC_ADMIN_ROLE', result.role || 'super');
                         localStorage.setItem('VIC_ADMIN_PERMISSIONS', JSON.stringify(result.permissions || []));
@@ -10055,25 +10754,28 @@
                         window.VIC_ADMIN_PERMISSIONS = result.permissions || [];
                         setTimeout(function () { try { vicApplyNavPermissions(); } catch (_) { } }, 300);
                     } catch (_) { }
-                    CURRENT_ADMIN_IDENTITY = name;
+                    CURRENT_ADMIN_IDENTITY = displayName;
                     WEBAPP_URL = url;
                     localStorage.setItem('VIC_MASTER_TOKEN', result.token);
-                    localStorage.setItem('VIC_ADMIN_EMAIL', name);
+                    localStorage.setItem('VIC_ADMIN_EMAIL', email);
                     localStorage.setItem('VIC_WEBAPP_URL', url);
 
                     document.getElementById('loginView').classList.add('hidden');
                     document.getElementById('mainDashboardView').classList.remove('hidden');
-                    document.getElementById('welcomeTitle').innerText = `Gateway Terminal Desk: Active | Admin: ${name}`;
+                    const wt = document.getElementById('welcomeTitle');
+                    if (wt) wt.innerText = 'Signed in: ' + displayName;
 
-                    switchMasterHub('career');
-                    startAgentLivePolling();
-                    startAdminNotifPolling();
+                    if (typeof switchMasterHub === 'function') switchMasterHub('career');
+                    if (typeof startAgentLivePolling === 'function') startAgentLivePolling();
+                    if (typeof startAdminNotifPolling === 'function') startAdminNotifPolling();
                 } else {
-                    alert(`SECURITY RESPONSE: ${result.message || 'Verification Failed'}`);
+                    showErr(result.message || 'Verification failed. Check email/password and ADMIN_EMAIL on the server.');
                 }
             } catch (e) {
-                alert("Gateway Connection Error: Check your Endpoint URL address or execution clearances configurations.");
                 console.error(e);
+                showErr('Cannot reach API: ' + (e.message || e) + '. Check URL, CORS, and that the API is online.');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-lock-open text-xs"></i> Sign in'; }
             }
         }
 
@@ -14199,7 +14901,7 @@
             const industry = document.getElementById('agentIndustry').value;
             const opsTier = document.getElementById('agentOpsTier').value;
             const digitalTier = document.getElementById('agentDigitalTier').value;
-            const customTier = document.getElementById('agentTier').value; // 'custom' or ''
+            let customTier = document.getElementById('agentTier') ? document.getElementById('agentTier').value : ''; // 'custom' or ''
 
             if (!industry) { showToast('Industry is required.', 'error'); return; }
 
@@ -23030,11 +23732,11 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                 <button type="button" onclick="document.getElementById('staffAdminPanelVic').classList.add('hidden')"
                     class="text-slate-400">&times;</button>
             </div>
-            <input id="staffName" placeholder="Name"
+            <input id="staffNameLegacy" placeholder="Name"
                 class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs text-white" />
-            <input id="staffEmail" placeholder="Email"
+            <input id="staffEmailLegacy" placeholder="Email"
                 class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs text-white" />
-            <input id="staffPassword" type="password" placeholder="Password (min 8)"
+            <input id="staffPasswordLegacy" type="password" placeholder="Password (min 8)"
                 class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs text-white" />
             <div class="flex flex-wrap gap-3 text-[11px] text-slate-300">
                 <label><input type="checkbox" id="role_admin" /> admin</label>
@@ -23072,9 +23774,9 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
     <script>
         async function vicCreateStaffAdmin() {
             var res = await executeSecureBridgeCall("agent", "agent-create-staff-admin", {
-                name: document.getElementById("staffName").value,
-                email: document.getElementById("staffEmail").value,
-                password: document.getElementById("staffPassword").value,
+                name: document.getElementById("staffNameLegacy").value,
+                email: document.getElementById("staffEmailLegacy").value,
+                password: document.getElementById("staffPasswordLegacy").value,
                 roles: {
                     admin: document.getElementById("role_admin").checked,
                     calls: document.getElementById("role_calls").checked,
@@ -26006,665 +26708,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
         })();
     </script>
 
-    <!-- ===== Staff / PAYG / AI Workforce views ===== -->
-    <div id="view-staff-access" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
-        <div class="flex items-center justify-between">
-            <h2 class="text-lg font-semibold text-white">Staff &amp; access</h2>
-            <span class="text-[10px] font-mono text-slate-500">Super admin only</span>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0">
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-auto">
-                <h3 class="text-sm font-medium text-emerald-400 mb-2">Create support admin</h3>
-                <div class="space-y-2 text-sm">
-                    <input id="staffEmail" type="email" placeholder="email@thevictorias.com.ng"
-                        class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
-                    <input id="staffName" type="text" placeholder="Display name"
-                        class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
-                    <input id="staffPassword" type="password" placeholder="Password (min 10)"
-                        class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
-                    <div id="staffPermChecks" class="grid grid-cols-2 gap-1 text-[11px] max-h-40 overflow-auto"></div>
-                    <button type="button" onclick="vicCreateSupport()"
-                        class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-2 rounded">Create support
-                        admin</button>
-                </div>
-            </div>
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-auto">
-                <div class="mb-4 p-3 border border-slate-800 rounded-lg bg-slate-950/50">
-                    <h3 class="text-sm font-medium text-amber-400 mb-1">Your MFA (authenticator)</h3>
-                    <p id="mfaStatusLine" class="text-xs text-slate-400 mb-2">…</p>
-                    <div class="flex flex-wrap gap-2 mb-2">
-                        <button type="button" onclick="vicMfaStart()"
-                            class="text-xs bg-slate-800 border border-slate-700 px-2 py-1 rounded">Generate
-                            secret</button>
-                        <input id="mfaConfirmCode" placeholder="6-digit code"
-                            class="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs font-mono w-28" />
-                        <button type="button" onclick="vicMfaConfirm()"
-                            class="text-xs bg-emerald-700 text-white px-2 py-1 rounded">Confirm enable</button>
-                        <button type="button" onclick="vicMfaDisable()"
-                            class="text-xs bg-red-900/40 text-red-300 px-2 py-1 rounded">Disable</button>
-                    </div>
-                    <pre id="mfaSecretBox" class="text-[10px] text-slate-500 whitespace-pre-wrap break-all"></pre>
-                    <pre id="mfaOtpauth" class="text-[10px] text-slate-600 whitespace-pre-wrap break-all"></pre>
-                </div>
-                <div class="flex justify-between mb-2">
-                    <h3 class="text-sm font-medium text-white">Team</h3>
-                    <button type="button" onclick="vicLoadStaff()" class="text-xs text-sky-400">Refresh</button>
-                </div>
-                <table class="w-full text-xs">
-                    <thead>
-                        <tr class="text-slate-500 text-left">
-                            <th class="p-1">Email</th>
-                            <th>Role</th>
-                            <th>Perms</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody id="staffTable"></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
 
-    <div id="view-outbound-email" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
-        <h2 class="text-lg font-semibold text-white">Outbound email identities</h2>
-        <p class="text-xs text-slate-400">Set which address is used for campaigns, noreply, support, billing, etc.</p>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2 text-sm">
-                <input id="obKey" placeholder="key: campaigns | noreply | support | billing"
-                    class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs" />
-                <input id="obLabel" placeholder="Label"
-                    class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
-                <input id="obFromName" placeholder="From name"
-                    class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
-                <input id="obFromEmail" type="email" placeholder="from@thevictorias.com.ng"
-                    class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
-                <input id="obReplyTo" type="email" placeholder="Reply-To (optional)"
-                    class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
-                <input id="obPurpose" placeholder="Purpose note"
-                    class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
-                <button type="button" onclick="vicSaveOutbound()"
-                    class="bg-emerald-600 text-white text-xs px-3 py-2 rounded">Save identity</button>
-            </div>
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-auto">
-                <button type="button" onclick="vicLoadOutbound()" class="text-xs text-sky-400 mb-2">Refresh</button>
-                <tbody id="obTableWrap">
-                    <table class="w-full text-xs">
-                        <thead>
-                            <tr class="text-slate-500 text-left">
-                                <th class="p-1">Key</th>
-                                <th>From</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody id="obTable"></tbody>
-                    </table>
-                </tbody>
-            </div>
-        </div>
-    </div>
-
-    <div id="view-ai-workforce" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
-        <div class="flex flex-wrap items-center gap-2 justify-between">
-            <h2 class="text-lg font-semibold text-white">AI Workforce</h2>
-            <div class="flex gap-2">
-                <button type="button" onclick="vicAiEnsure()"
-                    class="text-xs bg-slate-800 border border-slate-700 px-2 py-1 rounded">Ensure defaults</button>
-                <button type="button" onclick="vicAiTick()"
-                    class="text-xs bg-slate-800 border border-slate-700 px-2 py-1 rounded">Run Admin Ops tick</button>
-                <button type="button" onclick="vicAiKill(true)"
-                    class="text-xs bg-red-900/50 border border-red-800 px-2 py-1 rounded text-red-300">Pause all
-                    AI</button>
-                <button type="button" onclick="vicAiKill(false)"
-                    class="text-xs bg-emerald-900/40 border border-emerald-800 px-2 py-1 rounded text-emerald-300">Resume
-                    AI</button>
-                <button type="button" onclick="vicLoadAiWorkforce()" class="text-xs text-sky-400">Refresh</button>
-            </div>
-        </div>
-        <div class="grid grid-cols-1 xl:grid-cols-3 gap-3 flex-1 min-h-0">
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 overflow-auto xl:col-span-2">
-                <h3 class="text-xs font-mono text-slate-400 mb-2">OFFICES &amp; WORKERS</h3>
-                <div id="aiDeptBoard" class="space-y-3"></div>
-                <div class="mt-3 pt-3 border-t border-slate-800 grid grid-cols-2 gap-2 text-xs">
-                    <input id="newDeptId" placeholder="new office id"
-                        class="bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono" />
-                    <input id="newDeptName" placeholder="Office name"
-                        class="bg-slate-950 border border-slate-800 rounded px-2 py-1" />
-                    <button type="button" onclick="vicAiAddDept()" class="bg-emerald-700 text-white rounded py-1">Add
-                        office</button>
-                    <div class="flex gap-1">
-                        <input id="addWorkerDept" placeholder="dept id"
-                            class="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono" />
-                        <button type="button" onclick="vicAiAddWorker()" class="bg-sky-800 text-white rounded px-2">+
-                            Worker</button>
-                    </div>
-                </div>
-            </div>
-            <div class="space-y-3 overflow-auto">
-                <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                    <h3 class="text-xs font-mono text-slate-400 mb-2">QUALITY</h3>
-                    <div id="aiQualityBox" class="text-xs text-slate-300 space-y-1"></div>
-                </div>
-                <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                    <h3 class="text-xs font-mono text-slate-400 mb-2">RESOURCE REQUESTS</h3>
-                    <div id="aiResBox" class="text-xs space-y-2"></div>
-                    <textarea id="aiFulfillItems" rows="3" placeholder='Fulfill JSON items e.g. {"brandKit":"..."}'
-                        class="w-full mt-2 bg-slate-950 border border-slate-800 rounded p-2 text-[11px] font-mono"></textarea>
-                    <input id="aiFulfillId" placeholder="requestId"
-                        class="w-full mt-1 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono text-xs" />
-                    <button type="button" onclick="vicAiFulfill()"
-                        class="mt-1 text-xs bg-emerald-700 text-white px-2 py-1 rounded">Fulfill &amp; analyse</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div id="view-payg-pricing" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
-        <h2 class="text-lg font-semibold text-white">Pay-as-you-go rates</h2>
-        <p class="text-xs text-slate-400">No subscription tiers. Unit prices per service. Managed monthly plans are
-            separate.</p>
-        <div class="flex gap-2">
-            <button type="button" onclick="vicLoadPayg()" class="text-xs text-sky-400">Refresh</button>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0 overflow-auto">
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                <h3 class="text-sm text-emerald-400 mb-2">Service rates</h3>
-                <table class="w-full text-xs">
-                    <thead>
-                        <tr class="text-slate-500 text-left">
-                            <th class="p-1">Service</th>
-                            <th>Unit</th>
-                            <th>NGN</th>
-                            <th>USD</th>
-                        </tr>
-                    </thead>
-                    <tbody id="paygServiceTable"></tbody>
-                </table>
-            </div>
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                <h3 class="text-sm text-emerald-400 mb-2">Managed monthly plans</h3>
-                <table class="w-full text-xs">
-                    <thead>
-                        <tr class="text-slate-500 text-left">
-                            <th class="p-1">Plan</th>
-                            <th>Hours</th>
-                            <th>NGN</th>
-                            <th>USD</th>
-                        </tr>
-                    </thead>
-                    <tbody id="paygPlanTable"></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <div id="view-managed-workers" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
-        <h2 class="text-lg font-semibold text-white">Managed workers (client assignments)</h2>
-        <p class="text-xs text-slate-400">Assign a monthly managed capacity so your team/AI runs work for a client.</p>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 grid grid-cols-1 md:grid-cols-4 gap-2 text-sm">
-            <input id="mwClientId" placeholder="Client ID"
-                class="bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
-            <input id="mwPlanKey" placeholder="Plan key e.g. managed_growth"
-                class="bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs" />
-            <input id="mwNotes" placeholder="Notes" class="bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
-            <button type="button" onclick="vicAssignManaged()" class="bg-emerald-600 text-white rounded text-xs">Assign
-                plan</button>
-        </div>
-        <button type="button" onclick="vicLoadManaged()" class="text-xs text-sky-400">Refresh assignments</button>
-        <div class="overflow-auto flex-1 bg-slate-900 border border-slate-800 rounded-xl p-2">
-            <table class="w-full text-xs">
-                <thead>
-                    <tr class="text-slate-500 text-left">
-                        <th class="p-1">Assignment</th>
-                        <th>Client</th>
-                        <th>Plan</th>
-                        <th>Status</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody id="mwTable"></tbody>
-            </table>
-        </div>
-    </div>
-
-    <script>
-        (function () {
-            function toast(m, k) {
-                if (typeof showToast === "function") showToast(m, k || "info");
-                else console.log(m);
-            }
-            function bridge(action, payload) {
-                return executeSecureBridgeCall("agent", action, payload || {});
-            }
-            function esc(s) {
-                return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-            }
-
-            var PERMS = ["career", "career_money", "clients", "documents", "approvals", "campaigns", "campaigns_send", "leads", "social", "publish", "academy", "whatsapp", "pricing", "ai_providers", "ai_workforce", "ai_workforce_control", "monitor", "integrations", "notifications", "outbound_email", "billing_view", "billing_manage"];
-
-            window.vicLoadStaff = async function () {
-                var res = await bridge("admin-list-staff", {});
-                var box = document.getElementById("staffPermChecks");
-                if (box && !box.dataset.ready) {
-                    box.innerHTML = PERMS.map(function (p) {
-                        return '<label class="flex items-center gap-1"><input type="checkbox" class="staff-perm" value="' + p + '"/> ' + p + '</label>';
-                    }).join("");
-                    box.dataset.ready = "1";
-                }
-                var tb = document.getElementById("staffTable");
-                if (!tb) return;
-                var rows = (res && res.staff) || [];
-                tb.innerHTML = rows.map(function (s) {
-                    return "<tr class='border-t border-slate-800'><td class='p-1 font-mono text-[10px]'>" + esc(s.email) + "</td><td>" + esc(s.role) +
-                        "</td><td class='text-[10px] text-slate-400'>" + esc((s.permissions || []).slice(0, 6).join(", ")) +
-                        "</td><td>" + (s.role === "support" ? "<button type='button' class='text-red-400' data-del='" + esc(s.email) + "'>Delete</button>" : "") + "</td></tr>";
-                }).join("") || "<tr><td class='p-2 text-slate-500'>No staff</td></tr>";
-                tb.querySelectorAll("[data-del]").forEach(function (b) {
-                    b.onclick = async function () {
-                        if (!confirm("Delete " + b.getAttribute("data-del") + "?")) return;
-                        var r = await bridge("admin-delete-support", { email: b.getAttribute("data-del") });
-                        toast(r.message || (r.success ? "Deleted" : "Failed"), r.success ? "success" : "error");
-                        vicLoadStaff();
-                    };
-                });
-            };
-            window.vicCreateSupport = async function () {
-                var perms = [];
-                document.querySelectorAll(".staff-perm:checked").forEach(function (c) { perms.push(c.value); });
-                var r = await bridge("admin-create-support", {
-                    email: (document.getElementById("staffEmail") || {}).value,
-                    name: (document.getElementById("staffName") || {}).value,
-                    password: (document.getElementById("staffPassword") || {}).value,
-                    permissions: perms
-                });
-                toast(r.message || (r.success ? "Created" : "Failed"), r.success ? "success" : "error");
-                if (r.success) vicLoadStaff();
-            };
-
-            window.vicLoadOutbound = async function () {
-                var r = await bridge("admin-list-outbound-emails", {});
-                var tb = document.getElementById("obTable");
-                if (!tb) return;
-                tb.innerHTML = ((r && r.identities) || []).map(function (i) {
-                    return "<tr class='border-t border-slate-800'><td class='p-1 font-mono'>" + esc(i.key) + "</td><td>" + esc(i.fromName) + " &lt;" + esc(i.fromEmail) + "&gt;</td>" +
-                        "<td><button type='button' class='text-red-400' data-k='" + esc(i.key) + "'>Del</button></td></tr>";
-                }).join("") || "<tr><td class='p-2 text-slate-500'>None yet</td></tr>";
-                tb.querySelectorAll("[data-k]").forEach(function (b) {
-                    b.onclick = async function () {
-                        await bridge("admin-delete-outbound-email", { key: b.getAttribute("data-k") });
-                        vicLoadOutbound();
-                    };
-                });
-            };
-            window.vicSaveOutbound = async function () {
-                var r = await bridge("admin-set-outbound-email", {
-                    key: (document.getElementById("obKey") || {}).value,
-                    label: (document.getElementById("obLabel") || {}).value,
-                    fromName: (document.getElementById("obFromName") || {}).value,
-                    fromEmail: (document.getElementById("obFromEmail") || {}).value,
-                    replyTo: (document.getElementById("obReplyTo") || {}).value,
-                    purpose: (document.getElementById("obPurpose") || {}).value
-                });
-                toast(r.message || (r.success ? "Saved" : "Failed"), r.success ? "success" : "error");
-                if (r.success) vicLoadOutbound();
-            };
-
-            window.vicLoadPayg = async function () {
-                var r = await bridge("agent-list-payg-services", {});
-                var st = document.getElementById("paygServiceTable");
-                var pt = document.getElementById("paygPlanTable");
-                if (st) {
-                    st.innerHTML = ((r && r.services) || []).map(function (s) {
-                        return "<tr class='border-t border-slate-800'><td class='p-1'>" + esc(s.label) + " <span class='text-slate-500 font-mono text-[10px]'>" + esc(s.key) + "</span></td><td>" + esc(s.unit) + "</td><td>" + esc(s.priceNgn) + "</td><td>" + esc(s.priceUsd) + "</td></tr>";
-                    }).join("");
-                }
-                if (pt) {
-                    pt.innerHTML = ((r && r.managedPlans) || []).map(function (m) {
-                        return "<tr class='border-t border-slate-800'><td class='p-1'>" + esc(m.label) + " <span class='font-mono text-[10px] text-slate-500'>" + esc(m.key) + "</span></td><td>" + esc(m.hoursPerMonth) + "</td><td>" + esc(m.priceNgn) + "</td><td>" + esc(m.priceUsd) + "</td></tr>";
-                    }).join("");
-                }
-            };
-
-            window.vicLoadManaged = async function () {
-                var r = await bridge("agent-list-managed-workers", {});
-                var tb = document.getElementById("mwTable");
-                if (!tb) return;
-                tb.innerHTML = ((r && r.assignments) || []).map(function (a) {
-                    return "<tr class='border-t border-slate-800'><td class='p-1 font-mono text-[10px]'>" + esc(a.assignmentId) + "</td><td>" + esc(a.clientId) + "</td><td>" + esc(a.label || a.planKey) + "</td><td>" + esc(a.status) + "</td>" +
-                        "<td>" + (a.status === "active" ? "<button type='button' data-c='" + esc(a.assignmentId) + "' class='text-red-400'>Cancel</button>" : "") + "</td></tr>";
-                }).join("") || "<tr><td class='p-2 text-slate-500'>No assignments</td></tr>";
-                tb.querySelectorAll("[data-c]").forEach(function (b) {
-                    b.onclick = async function () {
-                        await bridge("agent-cancel-managed-worker", { assignmentId: b.getAttribute("data-c") });
-                        vicLoadManaged();
-                    };
-                });
-            };
-            window.vicAssignManaged = async function () {
-                var r = await bridge("agent-assign-managed-worker", {
-                    clientId: (document.getElementById("mwClientId") || {}).value,
-                    planKey: (document.getElementById("mwPlanKey") || {}).value,
-                    notes: (document.getElementById("mwNotes") || {}).value
-                });
-                toast(r.message || (r.success ? "Assigned" : "Failed"), r.success ? "success" : "error");
-                if (r.success) vicLoadManaged();
-            };
-
-            window.vicLoadAiWorkforce = async function () {
-                var r = await bridge("agent-ai-list-departments", {});
-                var board = document.getElementById("aiDeptBoard");
-                if (board) {
-                    board.innerHTML = ((r && r.departments) || []).map(function (d) {
-                        var workers = (d.workers || []).map(function (w) {
-                            return "<div class='flex justify-between text-[11px] py-0.5 border-t border-slate-800/80'><span>" + esc(w.name) + " <span class='text-slate-500'>" + esc(w.status) + "</span></span>" +
-                                "<span>Q:" + (w.qualityScore != null ? w.qualityScore : "—") + " <button type='button' class='text-red-400 ml-1' data-dw='" + esc(w.workerId) + "'>✕</button></span></div>";
-                        }).join("");
-                        return "<div class='border border-slate-800 rounded-lg p-2'><div class='flex justify-between text-sm font-medium'><span>" + esc(d.name) + " <span class='font-mono text-[10px] text-slate-500'>" + esc(d.departmentId) + "</span></span>" +
-                            (["quality", "admin_ops"].indexOf(d.departmentId) < 0 ? "<button type='button' class='text-red-400 text-[10px]' data-dd='" + esc(d.departmentId) + "'>Remove office</button>" : "") +
-                            "</div><div class='text-[10px] text-slate-500 mb-1'>" + esc(d.description || "") + "</div>" + workers + "</div>";
-                    }).join("") || "<p class='text-slate-500 text-xs'>No departments — click Ensure defaults</p>";
-                    board.querySelectorAll("[data-dd]").forEach(function (b) {
-                        b.onclick = async function () {
-                            if (!confirm("Delete office " + b.getAttribute("data-dd") + "?")) return;
-                            await bridge("agent-ai-delete-department", { departmentId: b.getAttribute("data-dd") });
-                            vicLoadAiWorkforce();
-                        };
-                    });
-                    board.querySelectorAll("[data-dw]").forEach(function (b) {
-                        b.onclick = async function () {
-                            await bridge("agent-ai-delete-worker", { workerId: b.getAttribute("data-dw") });
-                            vicLoadAiWorkforce();
-                        };
-                    });
-                }
-                var q = await bridge("agent-ai-quality-report", { limit: 8 });
-                var qb = document.getElementById("aiQualityBox");
-                if (qb) {
-                    qb.innerHTML = ((q && q.reviews) || []).slice(0, 8).map(function (x) {
-                        return "<div class='border-b border-slate-800 py-1'><span class='text-emerald-400'>" + esc(x.score) + "</span> " + esc(x.departmentId) + "/" + esc(x.workerId) + " — " + esc((x.feedback || "").slice(0, 80)) + "</div>";
-                    }).join("") || "<span class='text-slate-500'>No reviews yet</span>";
-                }
-                var rr = await bridge("agent-ai-list-resource-requests", { status: "pending" });
-                var rb = document.getElementById("aiResBox");
-                if (rb) {
-                    rb.innerHTML = ((rr && rr.requests) || []).map(function (x) {
-                        return "<div class='border border-slate-800 rounded p-2'><div class='font-medium'>" + esc(x.title) + "</div><div class='text-slate-500'>" + esc(x.type) + " · " + esc(x.requestId) + "</div><div>" + esc((x.description || "").slice(0, 120)) + "</div>" +
-                            "<button type='button' class='text-sky-400 mt-1' data-rid='" + esc(x.requestId) + "'>Use id</button></div>";
-                    }).join("") || "<span class='text-slate-500'>No pending requests</span>";
-                    rb.querySelectorAll("[data-rid]").forEach(function (b) {
-                        b.onclick = function () {
-                            var el = document.getElementById("aiFulfillId");
-                            if (el) el.value = b.getAttribute("data-rid");
-                        };
-                    });
-                }
-            };
-            window.vicAiEnsure = async function () {
-                var r = await bridge("agent-ai-ensure-departments", {});
-                toast(r.success ? "Defaults ready" : (r.message || "Failed"), r.success ? "success" : "error");
-                vicLoadAiWorkforce();
-            };
-            window.vicAiTick = async function () {
-                var r = await bridge("agent-ai-admin-ops-tick", {});
-                toast(r.success ? ("Tick: " + ((r.actions && r.actions.length) || 0) + " actions") : (r.message || "Failed"), r.success ? "success" : "error");
-                vicLoadAiWorkforce();
-            };
-            window.vicAiKill = async function (paused) {
-                var r = await bridge("admin-kill-switch-ai", { paused: !!paused });
-                toast(r.success ? (paused ? "AI paused" : "AI resumed") : (r.message || "Failed"), r.success ? "success" : "error");
-            };
-            window.vicAiAddDept = async function () {
-                var r = await bridge("agent-ai-add-department", {
-                    departmentId: (document.getElementById("newDeptId") || {}).value,
-                    name: (document.getElementById("newDeptName") || {}).value
-                });
-                toast(r.message || (r.success ? "Office added" : "Failed"), r.success ? "success" : "error");
-                if (r.success) vicLoadAiWorkforce();
-            };
-            window.vicAiAddWorker = async function () {
-                var r = await bridge("agent-ai-add-worker", { departmentId: (document.getElementById("addWorkerDept") || {}).value });
-                toast(r.message || (r.success ? "Worker added" : "Failed"), r.success ? "success" : "error");
-                if (r.success) vicLoadAiWorkforce();
-            };
-            window.vicAiFulfill = async function () {
-                var raw = (document.getElementById("aiFulfillItems") || {}).value || "{}";
-                var items;
-                try { items = JSON.parse(raw); } catch (e) { return toast("Items must be JSON", "error"); }
-                var r = await bridge("agent-ai-fulfill-resource", {
-                    requestId: (document.getElementById("aiFulfillId") || {}).value,
-                    items: items
-                });
-                toast(r.success ? ("Analysed: " + ((r.analysis && r.analysis.summary) || "ok")) : (r.message || "Failed"), r.success ? "success" : "error");
-                if (r.success) vicLoadAiWorkforce();
-            };
-
-            // Hook adminGo to load data
-            var _ago = window.adminGo;
-            if (typeof _ago === "function") {
-                window.adminGo = function (hub, view) {
-                    var r = _ago(hub, view);
-                    setTimeout(function () {
-                        if (view === "staff-access") vicLoadStaff();
-                        if (view === "outbound-email") vicLoadOutbound();
-                        if (view === "ai-workforce") vicLoadAiWorkforce();
-                        if (view === "payg-pricing") vicLoadPayg();
-                        if (view === "managed-workers") vicLoadManaged();
-                    }, 50);
-                    return r;
-                };
-            }
-        })();
-    </script>
-
-
-    <script>
-        (function () {
-            // Show MFA field when server asks
-            var _fetch = window.fetch;
-            // Patch login result handling via wrapping executeMultiFactorLogin is already async;
-            // observe showToast/alerts: re-bind after login fails
-            var orig = window.executeMultiFactorLogin;
-            if (typeof orig === "function" && !window.__mfaLoginPatched) {
-                window.__mfaLoginPatched = true;
-                window.executeMultiFactorLogin = async function (event) {
-                    if (event && event.preventDefault) event.preventDefault();
-                    try {
-                        var r = await orig(event);
-                        return r;
-                    } catch (e) {
-                        throw e;
-                    }
-                };
-            }
-            // After each login attempt the original function alerts; we also scan response by wrapping fetch once for auth
-            if (!window.__mfaFetchPatch) {
-                window.__mfaFetchPatch = true;
-                var realFetch = window.fetch.bind(window);
-                window.fetch = async function (url, opts) {
-                    var res = await realFetch(url, opts);
-                    try {
-                        var clone = res.clone();
-                        var ct = (res.headers && res.headers.get && res.headers.get("content-type")) || "";
-                        if (opts && opts.body && String(opts.body).indexOf('"action":"login"') >= 0) {
-                            var text = await clone.text();
-                            var js = text.indexOf("{");
-                            var data = JSON.parse(js >= 0 ? text.slice(js) : text || "{}");
-                            if (data && data.mfaRequired) {
-                                var w = document.getElementById("loginMfaWrap");
-                                if (w) w.classList.remove("hidden");
-                                if (typeof showToast === "function") showToast(data.message || "Enter MFA code", "info");
-                                else alert(data.message || "Enter MFA code");
-                            }
-                        }
-                    } catch (_) { }
-                    return res;
-                };
-            }
-        })();
-    </script>
-
-    <script>
-        (function () {
-            /** Map nav data-target-view / hub → permission */
-            var VIEW_PERM = {
-                "career-users": "career", "career-earnings": "career_money", "career-settlements": "career_money",
-                "career-messages": "career", "career-elevation": "career", "career-complaints": "career",
-                "career-admin-tools": "career", "career-teams": "career", "career-campaigns": "campaigns",
-                "career-vic-email-list": "campaigns", "career-vic-email-create": "campaigns", "career-vic-email-send": "campaigns_send",
-                "career-vic-email-audience": "campaigns", "career-vic-leads": "leads", "career-ai-autopilot": "campaigns",
-                "staff-access": "__super__", "platform-secrets": "__super__", "outbound-email": "outbound_email", "ai-workforce": "ai_workforce",
-                "payg-pricing": "billing_view", "managed-workers": "billing_manage",
-                "agent-clients": "clients", "agent-docs": "documents", "agent-doc-studio": "documents",
-                "agent-approvals": "approvals", "agent-whatsapp": "whatsapp", "agent-social-calendar": "social",
-                "publish-queue": "publish", "publish-connections": "publish", "leads-matrix": "leads",
-                "assessment-courses": "academy", "assessment-students": "academy",
-                "monitor-jobs": "monitor", "monitor-overview": "monitor"
-            };
-            function role() { return window.VIC_ADMIN_ROLE || localStorage.getItem("VIC_ADMIN_ROLE") || "super"; }
-            function perms() {
-                try { return window.VIC_ADMIN_PERMISSIONS || JSON.parse(localStorage.getItem("VIC_ADMIN_PERMISSIONS") || "[]"); }
-                catch (_) { return []; }
-            }
-            function can(view) {
-                if (role() === "super") return true;
-                var need = VIEW_PERM[view];
-                if (!need) return true;
-                if (need === "__super__") return false;
-                return perms().indexOf(need) >= 0;
-            }
-            window.vicApplyNavPermissions = function () {
-                document.querySelectorAll(".nav-sub-btn[data-target-view]").forEach(function (btn) {
-                    var v = btn.getAttribute("data-target-view");
-                    if (!can(v)) {
-                        btn.classList.add("hidden");
-                        btn.style.display = "none";
-                    } else {
-                        btn.classList.remove("hidden");
-                        btn.style.display = "";
-                    }
-                });
-                // Hide empty groups
-                document.querySelectorAll(".nav-group").forEach(function (g) {
-                    var visibles = g.querySelectorAll(".nav-sub-btn:not(.hidden)");
-                    var any = false;
-                    visibles.forEach(function (b) { if (b.style.display !== "none") any = true; });
-                    // count without hidden class
-                    var count = 0;
-                    g.querySelectorAll(".nav-sub-btn").forEach(function (b) {
-                        if (!b.classList.contains("hidden") && b.style.display !== "none") count++;
-                    });
-                    g.style.display = count ? "" : "none";
-                });
-            };
-            // Apply after login when dashboard shown
-            var obs = new MutationObserver(function () {
-                var main = document.getElementById("mainDashboardView");
-                if (main && !main.classList.contains("hidden")) {
-                    try { vicApplyNavPermissions(); } catch (_) { }
-                }
-            });
-            if (document.body) obs.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class"] });
-            document.addEventListener("DOMContentLoaded", function () {
-                setTimeout(function () { try { vicApplyNavPermissions(); } catch (_) { } }, 500);
-            });
-        })();
-    </script>
-    <script>
-        (function () {
-            function toast(m, k) {
-                if (typeof showToast === "function") showToast(m, k || "info");
-                else console.log(m);
-            }
-            function bridge(a, p) { return executeSecureBridgeCall("agent", a, p || {}); }
-            window.vicMfaStart = async function () {
-                var r = await bridge("admin-mfa-setup-start", {});
-                if (!r || !r.success) return toast((r && r.message) || "Failed", "error");
-                var el = document.getElementById("mfaSecretBox");
-                if (el) el.textContent = "Secret: " + r.secret + "\nAdd to authenticator, then confirm.";
-                var oa = document.getElementById("mfaOtpauth");
-                if (oa) oa.textContent = r.otpauth || "";
-                toast("MFA secret generated", "success");
-            };
-            window.vicMfaConfirm = async function () {
-                var code = (document.getElementById("mfaConfirmCode") || {}).value;
-                var r = await bridge("admin-mfa-setup-confirm", { mfaCode: code });
-                toast((r && r.message) || (r && r.success ? "Enabled" : "Failed"), r && r.success ? "success" : "error");
-                vicMfaStatus();
-            };
-            window.vicMfaDisable = async function () {
-                var code = (document.getElementById("mfaConfirmCode") || {}).value;
-                var r = await bridge("admin-mfa-disable", { mfaCode: code });
-                toast((r && r.message) || (r && r.success ? "Disabled" : "Failed"), r && r.success ? "success" : "error");
-                vicMfaStatus();
-            };
-            window.vicMfaStatus = async function () {
-                var r = await bridge("admin-mfa-status", {});
-                var s = document.getElementById("mfaStatusLine");
-                if (s) s.textContent = r && r.mfaEnabled ? "MFA is ON for your account" : "MFA is OFF";
-            };
-            var _ls = window.vicLoadStaff;
-            window.vicLoadStaff = async function () {
-                if (typeof _ls === "function") await _ls();
-                try { await vicMfaStatus(); } catch (_) { }
-            };
-        })();
-    </script>
-
-
-    <div id="view-platform-secrets" class="hidden flex-col flex-1 overflow-hidden p-4 gap-3">
-        <div class="flex items-center justify-between flex-wrap gap-2">
-            <div>
-                <h2 class="text-lg font-semibold text-white">API keys &amp; secrets</h2>
-                <p class="text-xs text-slate-400">Super admin only. Values are encrypted and <strong
-                        class="text-amber-400">never shown again</strong> after save. You can always overwrite with a
-                    new value.</p>
-            </div>
-            <button type="button" onclick="vicLoadPlatformSecrets()" class="text-xs text-sky-400">Refresh
-                status</button>
-        </div>
-        <div class="bg-amber-950/30 border border-amber-800/40 rounded-lg p-3 text-xs text-amber-200/90">
-            Setting a key requires your <strong>current admin password</strong> (and MFA on login if enabled). Secrets
-            are not returned by the API — only whether each key is configured.
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-            <div>
-                <label class="text-[10px] uppercase text-slate-500">Secret key</label>
-                <select id="psKey"
-                    class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs"></select>
-            </div>
-            <div>
-                <label class="text-[10px] uppercase text-slate-500">Your password (confirm)</label>
-                <input id="psPassword" type="password" autocomplete="current-password"
-                    class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs"
-                    placeholder="Required to save or clear" />
-            </div>
-            <div class="md:col-span-2">
-                <label class="text-[10px] uppercase text-slate-500">New value (paste once)</label>
-                <input id="psValue" type="password" autocomplete="off"
-                    class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs"
-                    placeholder="Will not be readable after save" />
-            </div>
-            <div class="md:col-span-2 flex gap-2">
-                <button type="button" onclick="vicSavePlatformSecret()"
-                    class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-4 py-2 rounded">Save /
-                    overwrite</button>
-                <button type="button" onclick="vicClearPlatformSecret()"
-                    class="bg-red-900/40 text-red-300 text-xs px-4 py-2 rounded border border-red-800">Clear</button>
-            </div>
-        </div>
-        <div class="flex-1 overflow-auto bg-slate-900 border border-slate-800 rounded-xl p-2">
-            <table class="w-full text-xs">
-                <thead>
-                    <tr class="text-slate-500 text-left">
-                        <th class="p-2">Key</th>
-                        <th>Group</th>
-                        <th>Status</th>
-                        <th>Updated</th>
-                    </tr>
-                </thead>
-                <tbody id="psTable"></tbody>
-            </table>
-        </div>
-    </div>
     <script>
         (function () {
             function toast(m, k) {
