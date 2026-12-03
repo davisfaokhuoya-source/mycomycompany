@@ -234,6 +234,104 @@
             color: #94a3b8;
         }
 
+
+        /* ===== Client global shell: one search, one refresh ===== */
+        .section-refresh-bar,
+        button[data-section-refresh],
+        button.vic-client-local-refresh {
+            display: none !important;
+        }
+
+        #clientGlobalSearch {
+            flex: 1 1 180px;
+            min-width: 140px;
+            max-width: 320px;
+            background: #020617;
+            border: 1px solid #334155;
+            border-radius: 0.5rem;
+            padding: 0.4rem 0.75rem;
+            font-size: 0.8rem;
+            color: #e2e8f0;
+        }
+
+        #clientGlobalSearch:focus {
+            outline: none;
+            border-color: #34d399;
+        }
+
+        #clientGlobalRefreshBtn {
+            display: inline-flex !important;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.4rem 0.85rem;
+            border-radius: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background: #064e3b;
+            color: #d1fae5;
+            border: 1px solid #065f46;
+            cursor: pointer;
+        }
+
+        #clientGlobalRefreshBtn:hover {
+            background: #047857;
+        }
+
+        #clientGlobalTableShell {
+            display: none;
+            margin: 0 0 0.75rem;
+            border: 1px solid #1e293b;
+            border-radius: 0.75rem;
+            background: #0f172a;
+            overflow: hidden;
+        }
+
+        #clientGlobalTableShell.open {
+            display: block;
+        }
+
+        #clientGlobalTableShell .vic-gt-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.45rem 0.75rem;
+            border-bottom: 1px solid #1e293b;
+            font-size: 0.7rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+        }
+
+        #clientGlobalTableWrap {
+            overflow: auto;
+            max-height: 40vh;
+        }
+
+        #clientGlobalTable {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.75rem;
+        }
+
+        #clientGlobalTable th {
+            text-align: left;
+            padding: 0.45rem 0.65rem;
+            color: #64748b;
+            border-bottom: 1px solid #1e293b;
+            position: sticky;
+            top: 0;
+            background: #0f172a;
+        }
+
+        #clientGlobalTable td {
+            padding: 0.4rem 0.65rem;
+            border-bottom: 1px solid #1e293b;
+            color: #cbd5e1;
+        }
+
+        #clientGlobalTable tr.vic-gt-hide {
+            display: none;
+        }
+
         .nav-link.active {
             background: #1e293b;
             color: #34d399;
@@ -1307,12 +1405,21 @@
                 </button>
             </div>
 
-            <header class="h-14 border-b border-slate-800 flex items-center justify-between px-6 shrink-0 gap-2">
+            <header
+                class="h-14 border-b border-slate-800 flex items-center justify-between px-4 sm:px-6 shrink-0 gap-2">
                 <div class="flex items-center gap-2 min-w-0">
-
-                    <h2 id="pageTitle" class="text-sm font-semibold text-white">Overview</h2>
+                    <h2 id="pageTitle" class="text-sm font-semibold text-white truncate">Overview</h2>
                 </div>
-                <div class="flex items-center gap-4 shrink-0">
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0 flex-1 justify-end max-w-3xl">
+                    <input type="search" id="clientGlobalSearch" class="hidden md:block"
+                        placeholder="Search current view…" autocomplete="off" oninput="clientGlobalFilter()" />
+                    <button type="button" id="clientGlobalRefreshBtn" onclick="clientGlobalRefresh()"
+                        title="Refresh current view">
+                        <i class="fa-solid fa-rotate"></i> <span class="hidden sm:inline">Refresh</span>
+                    </button>
+                    <button type="button" onclick="clientGlobalToggleTable()"
+                        class="hidden md:inline-flex text-[10px] px-2 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700"
+                        title="Shared data table">Table</button>
                     <div class="relative hidden md:block">
                         <button type="button" onclick="toggleClientNotifPanel(event)"
                             class="relative h-8 w-8 flex items-center justify-center rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white"
@@ -1322,12 +1429,30 @@
                                 class="hidden absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
                         </button>
                     </div>
-                    <div class="flex items-center gap-2 text-[10px] font-mono text-emerald-400">
+                    <div class="hidden lg:flex items-center gap-2 text-[10px] font-mono text-emerald-400">
                         <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
                         Session Active
                     </div>
                 </div>
             </header>
+
+
+            <div id="clientGlobalTableShell" class="mx-4 sm:mx-6 mt-3">
+                <div class="vic-gt-head">
+                    <span id="clientGlobalTableTitle">Data</span>
+                    <span id="clientGlobalTableCount"></span>
+                </div>
+                <div id="clientGlobalTableWrap" class="custom-scrollbar">
+                    <table id="clientGlobalTable">
+                        <thead id="clientGlobalTableHead">
+                            <tr>
+                                <th>Open a view to load data</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientGlobalTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
 
             <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
 
@@ -1429,7 +1554,7 @@
                                         aria-label="Info">i</button>
                                 </h3>
                                 <button type="button" onclick="clientLoadPaymentReceipts(true)"
-                                    class="text-[10px] px-2 py-1 rounded bg-slate-800 text-slate-200 hover:bg-slate-700">Refresh</button>
+                                    class="vic-client-local-refresh text-[10px] px-2 py-1 rounded bg-slate-800 text-slate-200 hover:bg-slate-700">Refresh</button>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                                 <div class="bg-slate-900/80 rounded-lg p-2 border border-slate-800">
@@ -1463,7 +1588,7 @@
                                         aria-label="Info">i</button>
                                 </h3>
                                 <button type="button" onclick="clientLoadTaskCalendarBoard()"
-                                    class="text-[10px] px-2 py-1 rounded bg-slate-800 text-slate-200 hover:bg-slate-700">Refresh</button>
+                                    class="vic-client-local-refresh text-[10px] px-2 py-1 rounded bg-slate-800 text-slate-200 hover:bg-slate-700">Refresh</button>
                             </div>
                             <div id="clientTaskCalendarBoard" class="text-xs text-slate-400">Open overview to load
                                 tasks.</div>
@@ -1689,7 +1814,7 @@
                         <p class="text-xs text-slate-400">Everything approved and delivered to you, plus anything you
                             generated yourself.</p>
                         <button onclick="loadDocuments()"
-                            class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-white">
+                            class="vic-client-local-refresh text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-white">
                             <i class="fa-solid fa-rotate"></i> Refresh
                         </button>
                     </div>
@@ -2098,7 +2223,7 @@
                             <p class="text-xs font-semibold text-white"><i
                                     class="fa-solid fa-chart-line text-emerald-400"></i> Post performance</p>
                             <button type="button" onclick="loadSocialPerformance()"
-                                class="text-[10px] text-slate-500 hover:text-slate-300">
+                                class="vic-client-local-refresh text-[10px] text-slate-500 hover:text-slate-300">
                                 <i class="fa-solid fa-rotate"></i> Refresh
                             </button>
                         </div>
@@ -2122,7 +2247,7 @@
                     <div class="flex justify-between items-center shrink-0">
                         <p class="text-xs text-slate-400">Meetings and calls scheduled on your behalf.</p>
                         <button onclick="loadAppointments()"
-                            class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-white">
+                            class="vic-client-local-refresh text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-white">
                             <i class="fa-solid fa-rotate"></i> Refresh
                         </button>
                     </div>
@@ -2181,7 +2306,7 @@
                             that correctly needed no reply (newsletters, bank alerts, notifications, etc.) aren't
                             shown here.</p>
                         <button onclick="loadEmailActivity(1)"
-                            class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-white shrink-0">
+                            class="vic-client-local-refresh text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-white shrink-0">
                             <i class="fa-solid fa-rotate"></i> Refresh
                         </button>
                     </div>
@@ -2238,7 +2363,7 @@
                                 overdue follow-ups — one queue.</p>
                         </div>
                         <button type="button" onclick="clientLoadInbox()"
-                            class="text-[11px] px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200">Refresh</button>
+                            class="vic-client-local-refresh text-[11px] px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200">Refresh</button>
                     </div>
                     <div id="clientInboxList" class="space-y-2">
                         <p class="text-slate-500 text-sm">Loading…</p>
@@ -2310,7 +2435,7 @@
                                         onchange="clientLeadsUploadFile(event)" />
                                 </label>
                                 <button type="button" onclick="clientLoadLeads()"
-                                    class="text-[11px] px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Refresh</button>
+                                    class="vic-client-local-refresh text-[11px] px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Refresh</button>
                             </div>
                         </div>
 
@@ -2826,7 +2951,7 @@
                                     class="text-[10px] px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 rounded text-white font-medium">Save
                                     signatory</button>
                                 <button type="button" onclick="loadClientSignatory()"
-                                    class="text-[10px] px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-slate-300">Refresh</button>
+                                    class="vic-client-local-refresh text-[10px] px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-slate-300">Refresh</button>
                             </div>
                         </div>
 
@@ -2846,7 +2971,7 @@
                                     </p>
                                 </div>
                                 <button type="button" onclick="loadClientServiceFlags()"
-                                    class="text-[10px] px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded text-slate-300">Refresh</button>
+                                    class="vic-client-local-refresh text-[10px] px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded text-slate-300">Refresh</button>
                             </div>
                             <div id="clientServiceFlagsList" class="space-y-2 text-xs">
                                 <div class="flex flex-wrap items-center gap-2">
@@ -3253,7 +3378,7 @@
                             </button>
                             <button
                                 onclick="loadWhatsAppActivity(1); loadWhatsAppActivityHeaderStats(); populateWhatsAppActivityFilters();"
-                                class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-white shrink-0">
+                                class="vic-client-local-refresh text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-white shrink-0">
                                 <i class="fa-solid fa-rotate"></i> Refresh
                             </button>
                         </div>
@@ -3413,7 +3538,7 @@
                                     data-tip="Plans, add-ons, renewals, and lead video credit packs."
                                     aria-label="Info">i</button></h2>
                             <button type="button" onclick="loadBillingPanel(); clientLoadBillingCatalog();"
-                                class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Refresh</button>
+                                class="vic-client-local-refresh text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Refresh</button>
                         </div>
                         <p class="text-[11px] text-slate-500">All prices, upgrades, and add-ons appear here only — not
                             scattered across the app.</p>
@@ -11894,6 +12019,127 @@
                     return r;
                 };
             }
+        })();
+    </script>
+
+
+    <script>
+        /* Client global shell — one search, one refresh, one table; replies auto-send except appointments */
+        (function () {
+            window.__CLIENT_GLOBAL = window.__CLIENT_GLOBAL || { rows: [], columns: [], view: "overview" };
+
+            window.clientGlobalRefresh = function () {
+                var btn = document.getElementById("clientGlobalRefreshBtn");
+                if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+                try {
+                    var n = document.querySelector(".nav-link.active");
+                    var view = (n && n.getAttribute("data-view")) || window.__CLIENT_GLOBAL.view || "overview";
+                    window.__CLIENT_GLOBAL.view = view;
+                    if (typeof sectionRefreshAction === "function") sectionRefreshAction(view);
+                    else if (typeof loadOverview === "function" && view === "overview") loadOverview();
+                } catch (e) {
+                    if (typeof clientFeedback === "function") clientFeedback(String(e.message || e), true);
+                } finally {
+                    setTimeout(function () {
+                        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-rotate"></i> <span class="hidden sm:inline">Refresh</span>'; }
+                    }, 400);
+                }
+            };
+
+            window.clientGlobalToggleTable = function () {
+                var shell = document.getElementById("clientGlobalTableShell");
+                if (shell) shell.classList.toggle("open");
+            };
+
+            window.clientGlobalSetTable = function (columns, rows, title) {
+                window.__CLIENT_GLOBAL.columns = columns || [];
+                window.__CLIENT_GLOBAL.rows = rows || [];
+                var head = document.getElementById("clientGlobalTableHead");
+                var body = document.getElementById("clientGlobalTableBody");
+                var titleEl = document.getElementById("clientGlobalTableTitle");
+                var countEl = document.getElementById("clientGlobalTableCount");
+                var shell = document.getElementById("clientGlobalTableShell");
+                if (titleEl && title) titleEl.textContent = title;
+                if (!head || !body) return;
+                head.innerHTML = "<tr>" + (columns || []).map(function (c) {
+                    return "<th>" + String(c.label || c.key || c).replace(/</g, "&lt;") + "</th>";
+                }).join("") + "</tr>";
+                body.innerHTML = (rows || []).map(function (row, idx) {
+                    var cells = (columns || []).map(function (c) {
+                        var key = c.key || c;
+                        var val = row[key];
+                        if (val == null) val = "";
+                        if (typeof c.render === "function") { try { val = c.render(row, val); } catch (_) { } }
+                        return "<td>" + String(val).replace(/</g, "&lt;") + "</td>";
+                    }).join("");
+                    return '<tr data-idx="' + idx + '">' + cells + "</tr>";
+                }).join("") || '<tr><td colspan="' + Math.max(1, (columns || []).length) + '" class="text-slate-500 p-3">No rows</td></tr>';
+                if (countEl) countEl.textContent = (rows || []).length + " row(s)";
+                if (shell) shell.classList.add("open");
+                clientGlobalFilter();
+            };
+
+            window.clientGlobalFilter = function () {
+                var q = String((document.getElementById("clientGlobalSearch") || {}).value || "").trim().toLowerCase();
+                var body = document.getElementById("clientGlobalTableBody");
+                if (body) {
+                    var shown = 0, total = 0;
+                    Array.prototype.forEach.call(body.querySelectorAll("tr"), function (tr) {
+                        if (!tr.cells || !tr.cells.length) return;
+                        total++;
+                        var ok = !q || (tr.textContent || "").toLowerCase().indexOf(q) >= 0;
+                        tr.classList.toggle("vic-gt-hide", !ok);
+                        if (ok) shown++;
+                    });
+                    var countEl = document.getElementById("clientGlobalTableCount");
+                    if (countEl) countEl.textContent = q ? (shown + " / " + total + " shown") : (total + " row(s)");
+                }
+                // Filter visible view tables
+                try {
+                    document.querySelectorAll("section.view.active table tbody tr, section.view.active table tbody tr").forEach(function (tr) {
+                        if (!q) { tr.style.display = ""; return; }
+                        tr.style.display = (tr.textContent || "").toLowerCase().indexOf(q) >= 0 ? "" : "none";
+                    });
+                    // lists that are not tables
+                    document.querySelectorAll("section.view.active [data-searchable]").forEach(function (el) {
+                        if (!q) { el.style.display = ""; return; }
+                        el.style.display = (el.textContent || "").toLowerCase().indexOf(q) >= 0 ? "" : "none";
+                    });
+                } catch (_) { }
+            };
+
+            /** Appointment-style items still need care; routine replies are auto on server/admin policy */
+            window.clientReplyNeedsConfirm = function (kind, payload) {
+                var blob = String(kind || "") + " " + JSON.stringify(payload || {}).toLowerCase();
+                return /appointment|schedule|meeting|book(ing)?/.test(blob);
+            };
+
+            // Track active view for refresh
+            document.addEventListener("DOMContentLoaded", function () {
+                try {
+                    var _sv = window.showView;
+                    if (typeof _sv === "function" && !window.__clientGlobalShowView) {
+                        window.__clientGlobalShowView = true;
+                        window.showView = function (name, btn) {
+                            window.__CLIENT_GLOBAL.view = name || "overview";
+                            var q = document.getElementById("clientGlobalSearch");
+                            if (q) q.value = "";
+                            var r = _sv.apply(this, arguments);
+                            return r;
+                        };
+                    }
+                } catch (_) { }
+                // Mark leftover local refresh buttons
+                try {
+                    document.querySelectorAll("button").forEach(function (b) {
+                        if (b.id === "clientGlobalRefreshBtn") return;
+                        var t = (b.textContent || "").replace(/\s+/g, " ").trim();
+                        if (/^Refresh$/i.test(t) || b.getAttribute("data-section-refresh")) {
+                            b.classList.add("vic-client-local-refresh");
+                        }
+                    });
+                } catch (_) { }
+            });
         })();
     </script>
 
