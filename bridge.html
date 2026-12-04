@@ -27228,6 +27228,451 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
         })();
     </script>
 
+
+    <!-- ===================================================================
+     VIC ADMIN — STEP 1 PATCH (v2: V5 removed + fixes)
+     Paste this whole block immediately BEFORE </body> (after the last <script>).
+     Adds: global toolbar (search / refresh / table toggle), one shared table,
+     hides per-view Refresh buttons, and the email-reply auto-send policy.
+==================================================================== -->
+    <style>
+        .vic-local-refresh {
+            display: none !important;
+        }
+
+        #vicGlobalToolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: .5rem;
+            padding: .5rem 1.5rem;
+            background: #0b1220;
+            border-bottom: 1px solid #1e293b;
+            flex-shrink: 0;
+        }
+
+        #vicGlobalToolbar input[type=text] {
+            background: #020617;
+            border: 1px solid #334155;
+            border-radius: .5rem;
+            color: #fff;
+            font-size: .75rem;
+            padding: .4rem .7rem;
+            min-width: 220px;
+            flex: 1 1 220px;
+            max-width: 420px;
+        }
+
+        #vicGlobalToolbar input[type=text]:focus {
+            outline: none;
+            border-color: #10b981;
+        }
+
+        .vic-gbtn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #e2e8f0;
+            font-size: .75rem;
+            padding: .4rem .75rem;
+            border-radius: .5rem;
+            cursor: pointer;
+        }
+
+        .vic-gbtn:hover {
+            background: #334155;
+        }
+
+        .vic-gbtn.primary {
+            background: #059669;
+            border-color: #059669;
+            color: #fff;
+        }
+
+        .vic-gbtn.primary:hover {
+            background: #10b981;
+        }
+
+        #vicGlobalTablePanel {
+            flex-shrink: 0;
+            max-height: 40vh;
+            overflow: auto;
+            background: #020617;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        #vicGlobalTablePanel.vic-hidden {
+            display: none;
+        }
+
+        #vicGlobalTable {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .75rem;
+            color: #cbd5e1;
+        }
+
+        #vicGlobalTable th {
+            position: sticky;
+            top: 0;
+            background: #0f172a;
+            color: #94a3b8;
+            text-align: left;
+            padding: .5rem .75rem;
+            font-family: monospace;
+            text-transform: uppercase;
+            font-size: .65rem;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        #vicGlobalTable td {
+            padding: .45rem .75rem;
+            border-bottom: 1px solid rgba(30, 41, 59, .6);
+            vertical-align: top;
+        }
+    </style>
+
+    <script>
+        (function () {
+            "use strict";
+
+            /* ---------- helpers ---------- */
+            function esc(s) {
+                return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+            }
+            function toast(m, k) { if (typeof showToast === "function") showToast(m, k || "info"); else console.log(m); }
+            function loggedIn() { try { return !!(typeof SESSION_MASTER_TOKEN !== "undefined" && SESSION_MASTER_TOKEN); } catch (_) { return false; } }
+            function isShown(el) {
+                for (var n = el; n && n !== document.body; n = n.parentElement) {
+                    if (n.classList && n.classList.contains("hidden")) return false;
+                    if (getComputedStyle(n).display === "none") return false;
+                }
+                return true;
+            }
+
+            /* ---------- 1. toolbar + shared table (injected at top of <main>) ---------- */
+            var AUTO_KEY = "VIC_AUTOSEND_ROUTINE";
+            function autoOn() { try { return localStorage.getItem(AUTO_KEY) !== "0"; } catch (_) { return true; } }
+
+            function buildUi() {
+                var main = document.querySelector("#mainDashboardView main");
+                if (!main || document.getElementById("vicGlobalToolbar")) return;
+
+                var bar = document.createElement("div");
+                bar.id = "vicGlobalToolbar";
+                bar.innerHTML =
+                    '<input type="text" id="vicGlobalSearch" placeholder="Search current view…" autocomplete="off" />' +
+                    '<button type="button" id="vicGlobalRefreshBtn" class="vic-gbtn primary"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>' +
+                    '<button type="button" id="vicGlobalTableToggle" class="vic-gbtn"><i class="fa-solid fa-table"></i> <span>Show table</span></button>' +
+                    '<label style="display:flex;align-items:center;gap:.35rem;font-size:.7rem;color:#94a3b8;margin-left:auto;cursor:pointer;" ' +
+                    'title="Routine email replies are sent automatically. Appointments, pricing exceptions, refunds, deletions, permissions and legal items always wait for a human.">' +
+                    '<input type="checkbox" id="vicAutoSendToggle" /> Auto-send routine replies</label>' +
+                    '<span id="vicGlobalStatus" style="font-size:.7rem;color:#64748b;"></span>';
+
+                var panel = document.createElement("div");
+                panel.id = "vicGlobalTablePanel";
+                panel.className = "vic-hidden";
+                panel.innerHTML =
+                    '<div style="padding:.4rem .75rem;font-size:.7rem;color:#34d399;font-family:monospace;" id="vicGlobalTableTitle">Shared table</div>' +
+                    '<table id="vicGlobalTable"><thead></thead><tbody></tbody></table>';
+
+                main.insertBefore(panel, main.firstChild);
+                main.insertBefore(bar, main.firstChild);
+
+                var chk = document.getElementById("vicAutoSendToggle");
+                chk.checked = autoOn();
+                chk.onchange = function () {
+                    try { localStorage.setItem(AUTO_KEY, chk.checked ? "1" : "0"); } catch (_) { }
+                    toast(chk.checked ? "Auto-send for routine replies: ON" : "Auto-send for routine replies: OFF", "info");
+                };
+                document.getElementById("vicGlobalRefreshBtn").onclick = globalRefresh;
+                document.getElementById("vicGlobalTableToggle").onclick = function () { toggleTable(); };
+                var t = null;
+                document.getElementById("vicGlobalSearch").addEventListener("input", function () {
+                    clearTimeout(t); t = setTimeout(applySearch, 150);
+                });
+            }
+
+            function toggleTable(forceOpen) {
+                var p = document.getElementById("vicGlobalTablePanel");
+                var lab = document.querySelector("#vicGlobalTableToggle span");
+                if (!p) return;
+                var open = forceOpen === true ? true : forceOpen === false ? false : p.classList.contains("vic-hidden");
+                p.classList.toggle("vic-hidden", !open);
+                if (lab) lab.textContent = open ? "Hide table" : "Show table";
+            }
+
+            /* columns: ["A","B"] or [{key,label}]; rows: array of objects or arrays */
+            window.vicGlobalSetTable = function (columns, rows, title) {
+                buildUi();
+                var table = document.getElementById("vicGlobalTable");
+                if (!table) return;
+                var cols = (columns || []).map(function (c, i) {
+                    return typeof c === "string" ? { key: c, label: c, idx: i } : { key: c.key, label: c.label || c.key, idx: i };
+                });
+                table.querySelector("thead").innerHTML = "<tr>" + cols.map(function (c) { return "<th>" + esc(c.label) + "</th>"; }).join("") + "</tr>";
+                var body = (rows || []).map(function (r) {
+                    return "<tr>" + cols.map(function (c) {
+                        var v = Array.isArray(r) ? r[c.idx] : r[c.key];
+                        return "<td>" + esc(v) + "</td>";
+                    }).join("") + "</tr>";
+                }).join("");
+                table.querySelector("tbody").innerHTML = body ||
+                    '<tr><td colspan="' + Math.max(cols.length, 1) + '" style="color:#64748b;">No rows</td></tr>';
+                var tt = document.getElementById("vicGlobalTableTitle");
+                if (tt) tt.textContent = (title || "Shared table") + " · " + (rows || []).length + " row(s)";
+                toggleTable(true);
+                applySearch();
+            };
+
+            /* ---------- 2. hide local Refresh buttons ---------- */
+            var REFRESH_RE = /^(refresh|reload)(\s+(list|courses|enrollments|campaigns|library|status|complaints))?$/i;
+            var SYNC_RE = /^sync(\s+(roster log|complaints|applications|assessment ledger rows))?$/i;
+            function tagLocalRefresh() {
+                document.querySelectorAll("#mainDashboardView main button").forEach(function (b) {
+                    if (b.id === "vicGlobalRefreshBtn" || b.classList.contains("vic-local-refresh")) return;
+                    var txt = (b.textContent || "").replace(/\s+/g, " ").trim();
+                    var iconOnly = txt.length <= 1 && b.querySelector(".fa-rotate, .fa-arrows-rotate");
+                    if (REFRESH_RE.test(txt) || SYNC_RE.test(txt) || iconOnly) b.classList.add("vic-local-refresh");
+                });
+            }
+
+            function globalRefresh() {
+                tagLocalRefresh();
+                var btns = Array.prototype.filter.call(document.querySelectorAll("main .vic-local-refresh"), function (b) {
+                    return b.parentElement && isShown(b.parentElement);
+                }).slice(0, 4);
+                var st = document.getElementById("vicGlobalStatus");
+                if (btns.length) {
+                    btns.forEach(function (b) { try { b.click(); } catch (e) { console.warn(e); } });
+                } else {
+                    var active = document.querySelector(".nav-sub-btn.active");
+                    if (active) active.click();
+                    else { toast("Nothing to refresh in this view.", "info"); return; }
+                }
+                if (st) { st.textContent = "Refreshed " + new Date().toLocaleTimeString(); }
+                setTimeout(applySearch, 1200);
+                setTimeout(applySearch, 3200);
+            }
+
+            /* ---------- 3. global search (current view tables + shared table) ---------- */
+            function applySearch() {
+                var inp = document.getElementById("vicGlobalSearch");
+                if (!inp) return;
+                var q = inp.value.toLowerCase().trim();
+                document.querySelectorAll("#mainDashboardView main table").forEach(function (tbl) {
+                    if (!tbl.parentElement || !isShown(tbl.parentElement)) return;
+                    tbl.querySelectorAll("tbody tr").forEach(function (tr) {
+                        if (tr.children.length < 2) return;
+                        var hit = !q || (tr.textContent || "").toLowerCase().indexOf(q) >= 0;
+                        if (!hit) { tr.style.display = "none"; tr.dataset.vicF = "1"; }
+                        else if (tr.dataset.vicF) { tr.style.display = ""; delete tr.dataset.vicF; }
+                    });
+                });
+            }
+
+            /* ---------- 4. reply policy ---------- */
+            var HUMAN_RULES = [
+                [/appointment|schedul|reschedul|meeting|booking|book a|calendar invite|availability/, "appointment / scheduling"],
+                [/price exception|pricing exception|special price|price override|price change|negotiat|waive|write-?off|discount request/, "price exception / write-off"],
+                [/refund|chargeback|reimburse/, "refund"],
+                [/delete (my |the )?(client|account|data)|account deletion|erase my data|purge/, "deletion"],
+                [/permission|access request|grant access|admin access|credentials|password reset/, "permissions / access"],
+                [/legal|lawyer|attorney|lawsuit|court|contract|\bnda\b|liabilit|subpoena|defamation|regulator/, "legal"]
+            ];
+            function parsePayload(a) { try { return a && a.Payload ? JSON.parse(a.Payload) : {}; } catch (_) { return {}; } }
+            function isEmailApproval(a, ctx) {
+                return !!(ctx && ctx.onlyEmailReplies) || /email/i.test(String((a && a.DeliverableType) || ""));
+            }
+            window.vicNeedsHuman = function (a) {
+                var p = parsePayload(a);
+                var flag = p.requireApproval || p.humanGate || p.needsHuman || a.RequireApproval === true || a.RequireApproval === "TRUE";
+                if (flag) return "flagged by API";
+                if (!String(p.body || "").trim()) return "empty draft";
+                var text = ((a.Title || "") + " " + (a.Payload || "")).toLowerCase();
+                for (var i = 0; i < HUMAN_RULES.length; i++) if (HUMAN_RULES[i][0].test(text)) return HUMAN_RULES[i][1];
+                return "";
+            };
+
+            var DONE = {};
+            window.vicAutoResolveRoutineApprovals = async function (rows, ctx) {
+                if (!autoOn() || !loggedIn()) return { sent: 0, held: 0 };
+                var todo = (rows || []).filter(function (a) {
+                    return a && a.Status === "Pending Review" && isEmailApproval(a, ctx) && !DONE[a.ApprovalID] && !window.vicNeedsHuman(a);
+                }).slice(0, 10);
+                var held = (rows || []).filter(function (a) { return a && a.Status === "Pending Review" && (!isEmailApproval(a, ctx) || window.vicNeedsHuman(a)); }).length;
+                var sent = 0, failed = 0;
+                for (var i = 0; i < todo.length; i++) {
+                    var a = todo[i];
+                    DONE[a.ApprovalID] = true;
+                    try {
+                        var r = await window.executeSecureBridgeCall("agent", "agent-approve-and-send", {
+                            approvalId: a.ApprovalID, decision: "Approved", reviewedBy: "auto-policy"
+                        });
+                        if (r && r.success) sent++; else failed++;
+                    } catch (_) { failed++; }
+                }
+                if (sent || failed) {
+                    toast("Auto-sent " + sent + " routine repl" + (sent === 1 ? "y" : "ies") + (failed ? (", " + failed + " failed") : "") +
+                        (held ? (" · " + held + " held for review") : ""), failed ? "error" : "success");
+                    if (sent) {
+                        try { if (typeof loadEmailReplyApprovals === "function" && document.getElementById("emailReplyApprovalsTableBody") && isShown(document.getElementById("emailReplyApprovalsTableBody"))) loadEmailReplyApprovals(); } catch (_) { }
+                        try { if (typeof loadAgentApprovals === "function" && document.getElementById("agentApprovalsTableBody") && isShown(document.getElementById("agentApprovalsTableBody"))) loadAgentApprovals(); } catch (_) { }
+                    }
+                }
+                return { sent: sent, held: held };
+            };
+
+            /* ---------- 5. hook approvals into the shared table + auto-send ---------- */
+            var _bridge = window.executeSecureBridgeCall;
+            if (typeof _bridge === "function") {
+                window.executeSecureBridgeCall = async function (system, action, payload) {
+                    var res = await _bridge.apply(this, arguments);
+                    try {
+                        if (action === "agent-get-pending-approvals" && res && res.success && Array.isArray(res.data)) onApprovals(payload || {}, res.data);
+                    } catch (e) { console.warn("[vic step1]", e); }
+                    return res;
+                };
+            } else {
+                // bridge may load later — retry
+                var tries = 0;
+                (function waitBridge() {
+                    if (typeof window.executeSecureBridgeCall === "function" && !window.executeSecureBridgeCall.__vicPatched) {
+                        var _b = window.executeSecureBridgeCall;
+                        window.executeSecureBridgeCall = async function (system, action, payload) {
+                            var res = await _b.apply(this, arguments);
+                            try {
+                                if (action === "agent-get-pending-approvals" && res && res.success && Array.isArray(res.data)) onApprovals(payload || {}, res.data);
+                            } catch (e) { console.warn("[vic step1]", e); }
+                            return res;
+                        };
+                        window.executeSecureBridgeCall.__vicPatched = true;
+                        return;
+                    }
+                    if (tries++ < 40) setTimeout(waitBridge, 250);
+                })();
+            }
+            function onApprovals(payload, rows) {
+                var status = payload.status || "Pending Review";
+                if (!payload.__vicPoll) {
+                    var data = rows.map(function (a) {
+                        var email = isEmailApproval(a, payload);
+                        var reason = a.Status === "Pending Review" ? (email ? window.vicNeedsHuman(a) : "document") : "";
+                        var policy = a.Status !== "Pending Review" ? "—" : (reason ? "Human review (" + reason + ")" : "Auto-send");
+                        return [a.ApprovalID, a.ClientID, a.DeliverableType, a.Title, String(a.CreatedAt || "").slice(0, 16), a.Status, policy];
+                    });
+                    window.vicGlobalSetTable(["Approval ID", "Client", "Type", "Title", "Created", "Status", "Policy"], data,
+                        (payload.onlyEmailReplies ? "Email replies" : "Document approvals") + " — " + status);
+                }
+                if (status === "Pending Review") window.vicAutoResolveRoutineApprovals(rows, payload);
+            }
+
+            setInterval(function () {
+                if (!loggedIn() || !autoOn() || document.hidden) return;
+                if (typeof window.executeSecureBridgeCall !== "function") return;
+                window.executeSecureBridgeCall("agent", "agent-get-pending-approvals",
+                    { status: "Pending Review", onlyEmailReplies: true, __vicPoll: true }).catch(function () { });
+            }, 60000);
+
+            function boot() {
+                buildUi(); tagLocalRefresh();
+                var mo = null, moT = null;
+                var mainEl = document.querySelector("#mainDashboardView main");
+                if (mainEl && window.MutationObserver) {
+                    mo = new MutationObserver(function () {
+                        clearTimeout(moT); moT = setTimeout(function () { tagLocalRefresh(); applySearch(); }, 200);
+                    });
+                    mo.observe(mainEl, { childList: true, subtree: true });
+                }
+                document.addEventListener("click", function () {
+                    setTimeout(function () { tagLocalRefresh(); applySearch(); }, 400);
+                }, true);
+            }
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+            else boot();
+        })();
+    </script>
+
+    <script>
+        /* ===================== v2: REMOVE V5 + FIXES ===================== */
+        (function () {
+            "use strict";
+            function isV5(s) { return /^v5/i.test(String(s || "")); }
+
+            function removeV5() {
+                var sel = [
+                    "#hub-v5",
+                    '[id^="view-v5-"]',
+                    '[data-target-view^="v5-"]',
+                    '.nav-sub-btn[data-hub="v5"]',
+                    '[onclick*="adminGo(\'v5\'"]',
+                    "#v5QuickClient", "#v5QuickIndustry", "#v5QuickLocation"
+                ].join(",");
+                document.querySelectorAll(sel).forEach(function (n) {
+                    if (n.id === "nav-panel-learning" || n.classList.contains("nav-group")) return;
+                    n.parentNode && n.parentNode.removeChild(n);
+                });
+            }
+
+            function guardNav() {
+                var _hub = window.switchMasterHub;
+                if (typeof _hub === "function" && !_hub.__noV5) {
+                    window.switchMasterHub = function (hubId) {
+                        if (isV5(hubId)) hubId = "career";
+                        return _hub.apply(this, arguments.length ? [hubId].concat([].slice.call(arguments, 1)) : [hubId]);
+                    };
+                    window.switchMasterHub.__noV5 = true;
+                }
+                var _go = window.adminGo;
+                if (typeof _go === "function" && !_go.__noV5) {
+                    window.adminGo = function (hub, view) {
+                        if (isV5(hub) || isV5(view)) { hub = "career"; view = "career-users"; }
+                        return _go.call(this, hub, view);
+                    };
+                    window.adminGo.__noV5 = true;
+                }
+                var _sub = window.switchSubSection;
+                if (typeof _sub === "function" && !_sub.__noV5) {
+                    window.switchSubSection = function (system, action) {
+                        if (isV5(action)) return;
+                        return _sub.apply(this, arguments);
+                    };
+                    window.switchSubSection.__noV5 = true;
+                }
+                ["runV5LinkedIn", "runV5Trends", "runV5Content", "runV5Calendar", "runV5Drip", "runV5WhatsApp",
+                    "runV5Competitors", "loadV5LinkedInHistory", "loadV5TrendsHistory", "loadV5ContentHistory",
+                    "loadV5CalendarHistory", "loadV5DripHistory", "loadV5WhatsAppHistory", "loadV5CompetitorsHistory",
+                    "v5PopulateClientSelect"].forEach(function (n) { window[n] = function () { }; });
+            }
+
+            function fixes() {
+                if (typeof window.callGateway !== "function") {
+                    window.callGateway = function (system, action, payload) {
+                        return window.executeSecureBridgeCall(system, action, payload || {});
+                    };
+                }
+                window.populateMonServiceFlagsClients = async function () {
+                    var sel = document.getElementById("monServiceFlagsClient");
+                    if (!sel) return;
+                    try { await ensureAdminClientList(false); } catch (_) { }
+                    var list = window.__ADMIN_CLIENT_LIST || [];
+                    var prev = sel.value;
+                    sel.innerHTML = '<option value="">Select client…</option>' + list.map(function (c) {
+                        return '<option value="' + String(c.id).replace(/"/g, "") + '">' +
+                            String((c.name || c.id) + " (" + c.id + ")").replace(/</g, "") + "</option>";
+                    }).join("");
+                    if (prev) sel.value = prev;
+                };
+                window.adminGoCampaignClients = function () { window.adminGo("agent", "agent-clients"); };
+            }
+
+            function boot() { removeV5(); guardNav(); fixes(); }
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(boot, 0); });
+            else boot();
+            setTimeout(boot, 1500);
+        })();
+    </script>
+
 </body>
 
 </html>
