@@ -9578,18 +9578,21 @@
             if (firstSubBtn) firstSubBtn.click();
 
             if (hubId === 'agent') {
+                // Skip default Client Registry when navigating to standalone platform views
+                // (staff-access, platform-secrets, outbound-email, ai-workforce) which live
+                // outside #hub-agent — otherwise both panels stack on screen.
                 setTimeout(() => {
-
-                    document.querySelectorAll('.agent-view').forEach(v => v.classList.add('hidden'));
-
+                    if (window.__vicSkipAgentDefault) return;
+                    document.querySelectorAll('.agent-view').forEach(v => {
+                        v.classList.add('hidden');
+                        v.style.display = 'none';
+                    });
                     const clientsView = document.getElementById('view-agent-clients');
                     if (clientsView) { clientsView.classList.remove('hidden'); clientsView.style.display = 'flex'; }
-
                     document.querySelectorAll('.agent-subview-link').forEach(l => l.classList.remove('active'));
                     const firstBtn = document.querySelector('[data-target-view="agent-clients"]');
                     if (firstBtn) firstBtn.classList.add('active');
-
-                    loadAgentClients();
+                    if (typeof loadAgentClients === 'function') loadAgentClients();
                 }, 100);
             }
         }
@@ -21038,6 +21041,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
             }
         }
         function showAgentClientFollowups() {
+            document.body.removeAttribute('data-standalone');
             try { switchMasterHub('agent'); } catch (_) { }
             document.querySelectorAll('.agent-view').forEach(function (el) { el.classList.add('hidden'); });
             var v = document.getElementById('view-agent-client-followups');
@@ -21301,6 +21305,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
             };
 
             window.vicOpenSelfLeads = function () {
+                document.body.removeAttribute("data-standalone");
                 vicEnterSelfSession();
                 try {
                     if (typeof switchMasterHub === "function") switchMasterHub("leads");
@@ -24045,26 +24050,68 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                 return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
             }
             window.vicLoadPlatformSecrets = async function () {
-                var r = await bridge("admin-list-platform-secrets", {});
-                if (!r || r.success === false) {
-                    toast((r && r.message) || "Cannot load secrets (super only)", "error");
-                    return;
-                }
+                // Known secret catalog — used when API is empty/unavailable so the dropdown is never blank
+                var FALLBACK = [
+                    { key: "OPENAI_API_KEY", label: "OpenAI API key", group: "ai" },
+                    { key: "ANTHROPIC_API_KEY", label: "Anthropic API key", group: "ai" },
+                    { key: "GOOGLE_AI_API_KEY", label: "Google AI / Gemini key", group: "ai" },
+                    { key: "GROQ_API_KEY", label: "Groq API key", group: "ai" },
+                    { key: "XAI_API_KEY", label: "xAI / Grok API key", group: "ai" },
+                    { key: "RESEND_API_KEY", label: "Resend (outbound email)", group: "email" },
+                    { key: "SENDGRID_API_KEY", label: "SendGrid API key", group: "email" },
+                    { key: "SMTP_PASS", label: "SMTP password", group: "email" },
+                    { key: "APOLLO_API_KEY", label: "Apollo.io API key", group: "leads" },
+                    { key: "PAYSTACK_SECRET_KEY", label: "Paystack secret key", group: "billing" },
+                    { key: "FLUTTERWAVE_SECRET_KEY", label: "Flutterwave secret key", group: "billing" },
+                    { key: "TWILIO_AUTH_TOKEN", label: "Twilio auth token", group: "comms" },
+                    { key: "WHATSAPP_TOKEN", label: "WhatsApp Cloud token", group: "comms" },
+                    { key: "META_ACCESS_TOKEN", label: "Meta / Facebook token", group: "social" },
+                    { key: "LINKEDIN_ACCESS_TOKEN", label: "LinkedIn access token", group: "social" },
+                    { key: "JWT_SECRET", label: "JWT signing secret", group: "platform" },
+                    { key: "ENCRYPTION_KEY", label: "Data encryption key", group: "platform" }
+                ];
                 var sel = document.getElementById("psKey");
                 var tb = document.getElementById("psTable");
-                var items = r.secrets || [];
+                var items = [];
+                var apiOk = false;
+                try {
+                    var r = await bridge("admin-list-platform-secrets", {});
+                    if (r && r.success !== false) {
+                        apiOk = true;
+                        items = r.secrets || r.data || r.keys || [];
+                    } else {
+                        toast((r && r.message) || "Cannot load secrets status (super only) — showing key catalog", "info");
+                    }
+                } catch (e) {
+                    toast(String(e.message || e) + " — showing key catalog", "info");
+                }
+                // Merge API rows onto fallback so dropdown always has choices
+                var byKey = {};
+                FALLBACK.forEach(function (s) { byKey[s.key] = Object.assign({ configured: false }, s); });
+                (items || []).forEach(function (s) {
+                    var k = s.key || s.name || s.id;
+                    if (!k) return;
+                    byKey[k] = Object.assign({}, byKey[k] || { key: k, label: s.label || k, group: s.group || "—" }, s, { key: k });
+                });
+                items = Object.keys(byKey).sort().map(function (k) { return byKey[k]; });
                 if (sel) {
-                    sel.innerHTML = items.map(function (s) {
-                        return '<option value="' + esc(s.key) + '">' + esc(s.key) + " — " + esc(s.label) + (s.configured ? " ✓" : "") + "</option>";
+                    var prev = sel.value;
+                    sel.innerHTML = '<option value="">Select a secret key…</option>' + items.map(function (s) {
+                        return '<option value="' + esc(s.key) + '">' + esc(s.key) + " — " + esc(s.label || s.key) + (s.configured ? " ✓" : "") + "</option>";
                     }).join("");
+                    if (prev) sel.value = prev;
                 }
                 if (tb) {
-                    tb.innerHTML = items.map(function (s) {
-                        var st = s.configured
-                            ? '<span class="text-emerald-400">Configured' + (s.lastFour ? " · " + esc(s.lastFour) : "") + "</span>"
-                            : '<span class="text-slate-500">Not set</span>';
-                        return "<tr class='border-t border-slate-800'><td class='p-2 font-mono text-[10px]'>" + esc(s.key) + "</td><td>" + esc(s.group) + "</td><td>" + st + "</td><td class='text-slate-500'>" + esc(s.updatedAt || "—") + "</td></tr>";
-                    }).join("");
+                    if (!items.length) {
+                        tb.innerHTML = '<tr><td colspan="4" class="p-3 text-slate-500">No secret keys listed</td></tr>';
+                    } else {
+                        tb.innerHTML = items.map(function (s) {
+                            var st = s.configured
+                                ? '<span class="text-emerald-400">Configured' + (s.lastFour ? " · " + esc(s.lastFour) : "") + "</span>"
+                                : '<span class="text-slate-500">Not set</span>';
+                            return "<tr class='border-t border-slate-800'><td class='p-2 font-mono text-[10px]'>" + esc(s.key) + "</td><td>" + esc(s.group || "—") + "</td><td>" + st + "</td><td class='text-slate-500'>" + esc(s.updatedAt || "—") + "</td></tr>";
+                        }).join("");
+                    }
                 }
             };
             window.vicSavePlatformSecret = async function () {
@@ -24488,6 +24535,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
             }
             document.addEventListener("click", function (e) {
                 var b = e.target.closest && e.target.closest(".nav-sub-btn"); if (!b) return;
+                if (!Object.prototype.hasOwnProperty.call(STANDALONE_VIEWS, b.getAttribute("data-target-view") || "")) document.body.removeAttribute("data-standalone");
                 document.querySelectorAll(".nav-sub-btn.active").forEach(function (x) { x.classList.remove("active"); });
                 b.classList.add("active"); openGroupOf(b); crumb(b); document.body.classList.remove("nav-open");
             }, true);
@@ -24512,10 +24560,63 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                 if (prev) sel.value = prev;
             };
             window.adminGoCampaignClients = function () { window.adminGo("agent", "agent-clients"); };
+
+            /* Standalone platform views live under <main> (outside any #hub-*).
+               Normal adminGo → switchMasterHub('agent') was leaving Client Registry
+               visible underneath Staff / Secrets / Outbound / AI Workforce. */
+            var STANDALONE_VIEWS = {
+                "staff-access": function () { if (typeof vicLoadStaff === "function") try { vicLoadStaff(); } catch (e) { } },
+                "platform-secrets": function () { if (typeof vicLoadPlatformSecrets === "function") try { vicLoadPlatformSecrets(); } catch (e) { } },
+                "outbound-email": function () { if (typeof vicLoadOutbound === "function") try { vicLoadOutbound(); } catch (e) { } },
+                "ai-workforce": function () { if (typeof vicLoadAiWorkforce === "function") try { vicLoadAiWorkforce(); } catch (e) { } },
+                "payg-pricing": function () { if (typeof vicLoadPayg === "function") try { vicLoadPayg(); } catch (e) { } }
+            };
+
+            (function () {
+                var css = "body[data-standalone] section[id^=\"hub-\"]{display:none!important}";
+                Object.keys(STANDALONE_VIEWS).forEach(function (id) {
+                    css += "body[data-standalone=\"" + id + "\"] main > [id^=\"view-\"]:not(#view-" + id + "){display:none!important}";
+                    css += "body[data-standalone=\"" + id + "\"] #view-" + id + "{display:flex!important}";
+                });
+                var st = document.createElement("style"); st.id = "vicStandaloneGuard"; st.textContent = css;
+                document.head.appendChild(st);
+            })();
+
+            function showStandaloneView(viewId) {
+                window.__vicSkipAgentDefault = true;
+                document.body.setAttribute("data-standalone", viewId);
+                document.querySelectorAll('section[id^="hub-"]').forEach(function (s) {
+                    s.classList.add("hidden");
+                });
+                document.querySelectorAll('[id^="view-"]').forEach(function (v) {
+                    v.classList.add("hidden");
+                    v.style.display = "none";
+                });
+                var el = document.getElementById("view-" + viewId);
+                if (el) {
+                    el.classList.remove("hidden");
+                    el.style.display = "flex";
+                } else {
+                    console.error('Standalone view "#view-' + viewId + '" not found');
+                }
+                document.querySelectorAll(".nav-sub-btn").forEach(function (b) {
+                    b.classList.toggle("active", b.getAttribute("data-target-view") === viewId);
+                });
+                var loader = STANDALONE_VIEWS[viewId];
+                if (loader) setTimeout(loader, 40);
+                setTimeout(function () { window.__vicSkipAgentDefault = false; }, 1500);
+            }
+
             /* any stray navigation to removed areas falls back to Partners */
             var _go = window.adminGo;
             if (typeof _go === "function") window.adminGo = function (h, v) {
                 if (/^v5/i.test(h || "") || /^v5/i.test(v || "") || v === "agent-subscriptions" || v === "agent-quotas" || v === "managed-workers") { h = "career"; v = "career-users"; }
+                if (v && Object.prototype.hasOwnProperty.call(STANDALONE_VIEWS, v)) {
+                    showStandaloneView(v);
+                    return;
+                }
+                document.body.removeAttribute("data-standalone");
+                window.__vicSkipAgentDefault = false;
                 return _go.call(this, h, v);
             };
             function boot() { addToolbarBits(); }
