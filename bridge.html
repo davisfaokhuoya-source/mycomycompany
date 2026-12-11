@@ -6615,124 +6615,116 @@
                         };
                     }
                 })();
-            <\/script>
-
-
-                    < script >
-                    (function () {
-                        // Show MFA field when server asks
-                        var _fetch = window.fetch;
-                        // Patch login result handling via wrapping executeMultiFactorLogin is already async;
-                        // observe showToast/alerts: re-bind after login fails
-                        var orig = window.executeMultiFactorLogin;
-                        if (typeof orig === "function" && !window.__mfaLoginPatched) {
-                            window.__mfaLoginPatched = true;
-                            window.executeMultiFactorLogin = async function (event) {
-                                if (event && event.preventDefault) event.preventDefault();
-                                try {
-                                    var r = await orig(event);
-                                    return r;
-                                } catch (e) {
-                                    throw e;
-                                }
-                            };
-                        }
-                        // After each login attempt the original function alerts; we also scan response by wrapping fetch once for auth
-                        if (!window.__mfaFetchPatch) {
-                            window.__mfaFetchPatch = true;
-                            var realFetch = window.fetch.bind(window);
-                            window.fetch = async function (url, opts) {
-                                var res = await realFetch(url, opts);
-                                try {
-                                    var clone = res.clone();
-                                    var ct = (res.headers && res.headers.get && res.headers.get("content-type")) || "";
-                                    if (opts && opts.body && String(opts.body).indexOf('"action":"login"') >= 0) {
-                                        var text = await clone.text();
-                                        var js = text.indexOf("{");
-                                        var data = JSON.parse(js >= 0 ? text.slice(js) : text || "{}");
-                                        if (data && data.mfaRequired) {
-                                            var w = document.getElementById("loginMfaWrap");
-                                            if (w) w.classList.remove("hidden");
-                                            if (typeof showToast === "function") showToast(data.message || "Enter MFA code", "info");
-                                            else alert(data.message || "Enter MFA code");
-                                        }
-                                    }
-                                } catch (_) { }
-                                return res;
-                            };
-                        }
-                    })();
-            <\/script>
-
-
-                    < script >
-                    (function () {
-                        /** Map nav data-target-view / hub → permission */
-                        var VIEW_PERM = {
-                            "career-users": "career", "career-earnings": "career_money", "career-settlements": "career_money",
-                            "career-messages": "career", "career-elevation": "career", "career-complaints": "career",
-                            "career-admin-tools": "career", "career-teams": "career", "career-campaigns": "campaigns",
-                            "career-vic-email-list": "campaigns", "career-vic-email-create": "campaigns", "career-vic-email-send": "campaigns_send",
-                            "career-vic-email-audience": "campaigns", "career-vic-leads": "leads", "career-ai-autopilot": "campaigns",
-                            "staff-access": "__super__", "platform-secrets": "__super__", "outbound-email": "outbound_email", "ai-workforce": "ai_workforce",
-                            "payg-pricing": "billing_view",
-                            "agent-clients": "clients", "agent-docs": "documents", "agent-doc-studio": "documents",
-                            "agent-approvals": "approvals", "agent-whatsapp": "whatsapp", "agent-social-calendar": "social",
-                            "publish-queue": "publish", "publish-connections": "publish", "leads-matrix": "leads",
-                            "assessment-courses": "academy", "assessment-students": "academy",
-                            "monitor-jobs": "monitor", "monitor-overview": "monitor"
-                        };
-                        function role() {
-                            var r = window.VIC_ADMIN_ROLE || localStorage.getItem("VIC_ADMIN_ROLE") || "";
-                            return String(r || "super").toLowerCase().trim();
-                        }
-                        function isSuperAdmin() {
-                            // Programme RBAC: platform admin owns secrets/flags.
-                            // Legacy Master Engine used role string "super".
-                            var r = role();
-                            if (r === "super" || r === "super_admin" || r === "superadmin" || r === "admin") return true;
-                            if (window.VIC_IS_SUPER_ADMIN === true) return true;
+                (function () {
+                    // Show MFA field when server asks
+                    var _fetch = window.fetch;
+                    // Patch login result handling via wrapping executeMultiFactorLogin is already async;
+                    // observe showToast/alerts: re-bind after login fails
+                    var orig = window.executeMultiFactorLogin;
+                    if (typeof orig === "function" && !window.__mfaLoginPatched) {
+                        window.__mfaLoginPatched = true;
+                        window.executeMultiFactorLogin = async function (event) {
+                            if (event && event.preventDefault) event.preventDefault();
                             try {
-                                var u = JSON.parse(localStorage.getItem("VIC_ADMIN_USER") || "null");
-                                if (u && (u.isSuperAdmin || u.superAdmin || u.securityLevel === "alpha" || u.securityLevel === "Alpha")) return true;
-                            } catch (_) { }
-                            return false;
-                        }
-                        function perms() {
-                            try { return window.VIC_ADMIN_PERMISSIONS || JSON.parse(localStorage.getItem("VIC_ADMIN_PERMISSIONS") || "[]"); }
-                            catch (_) { return []; }
-                        }
-                        function can(view) {
-                            if (isSuperAdmin()) return true;
-                            var need = VIEW_PERM[view];
-                            if (!need) return true;
-                            if (need === "__super__") return false;
-                            return perms().indexOf(need) >= 0;
-                        }
-                        window.vicIsSuperAdmin = isSuperAdmin;
-                        window.vicAdminRole = role;
-                        // Idempotent: only touch the DOM when something actually changes
-                        window.vicApplyNavPermissions = function () {
-                            document.querySelectorAll(".nav-sub-btn[data-target-view]").forEach(function (btn) {
-                                var allowed = can(btn.getAttribute("data-target-view"));
-                                var isHidden = btn.classList.contains("hidden");
-                                if (!allowed && !isHidden) { btn.classList.add("hidden"); btn.style.display = "none"; }
-                                if (allowed && isHidden) { btn.classList.remove("hidden"); btn.style.display = ""; }
-                            });
-                            document.querySelectorAll(".nav-group").forEach(function (g) {
-                                var count = 0;
-                                g.querySelectorAll(".nav-sub-btn").forEach(function (b) {
-                                    if (!b.classList.contains("hidden") && b.style.display !== "none") count++;
-                                });
-                                var want = count ? "" : "none";
-                                if (g.style.display !== want) g.style.display = want;
-                            });
+                                var r = await orig(event);
+                                return r;
+                            } catch (e) {
+                                throw e;
+                            }
                         };
-                        // NO MutationObserver — login handler and initializeModule call this explicitly
-                        document.addEventListener("DOMContentLoaded", function () {
-                            setTimeout(function () { try { vicApplyNavPermissions(); } catch (_) { } }, 500);
+                    }
+                    // After each login attempt the original function alerts; we also scan response by wrapping fetch once for auth
+                    if (!window.__mfaFetchPatch) {
+                        window.__mfaFetchPatch = true;
+                        var realFetch = window.fetch.bind(window);
+                        window.fetch = async function (url, opts) {
+                            var res = await realFetch(url, opts);
+                            try {
+                                var clone = res.clone();
+                                var ct = (res.headers && res.headers.get && res.headers.get("content-type")) || "";
+                                if (opts && opts.body && String(opts.body).indexOf('"action":"login"') >= 0) {
+                                    var text = await clone.text();
+                                    var js = text.indexOf("{");
+                                    var data = JSON.parse(js >= 0 ? text.slice(js) : text || "{}");
+                                    if (data && data.mfaRequired) {
+                                        var w = document.getElementById("loginMfaWrap");
+                                        if (w) w.classList.remove("hidden");
+                                        if (typeof showToast === "function") showToast(data.message || "Enter MFA code", "info");
+                                        else alert(data.message || "Enter MFA code");
+                                    }
+                                }
+                            } catch (_) { }
+                            return res;
+                        };
+                    }
+                })();
+                (function () {
+                    /** Map nav data-target-view / hub → permission */
+                    var VIEW_PERM = {
+                        "career-users": "career", "career-earnings": "career_money", "career-settlements": "career_money",
+                        "career-messages": "career", "career-elevation": "career", "career-complaints": "career",
+                        "career-admin-tools": "career", "career-teams": "career", "career-campaigns": "campaigns",
+                        "career-vic-email-list": "campaigns", "career-vic-email-create": "campaigns", "career-vic-email-send": "campaigns_send",
+                        "career-vic-email-audience": "campaigns", "career-vic-leads": "leads", "career-ai-autopilot": "campaigns",
+                        "staff-access": "__super__", "platform-secrets": "__super__", "outbound-email": "outbound_email", "ai-workforce": "ai_workforce",
+                        "payg-pricing": "billing_view",
+                        "agent-clients": "clients", "agent-docs": "documents", "agent-doc-studio": "documents",
+                        "agent-approvals": "approvals", "agent-whatsapp": "whatsapp", "agent-social-calendar": "social",
+                        "publish-queue": "publish", "publish-connections": "publish", "leads-matrix": "leads",
+                        "assessment-courses": "academy", "assessment-students": "academy",
+                        "monitor-jobs": "monitor", "monitor-overview": "monitor"
+                    };
+                    function role() {
+                        var r = window.VIC_ADMIN_ROLE || localStorage.getItem("VIC_ADMIN_ROLE") || "";
+                        return String(r || "super").toLowerCase().trim();
+                    }
+                    function isSuperAdmin() {
+                        // Programme RBAC: platform admin owns secrets/flags.
+                        // Legacy Master Engine used role string "super".
+                        var r = role();
+                        if (r === "super" || r === "super_admin" || r === "superadmin" || r === "admin") return true;
+                        if (window.VIC_IS_SUPER_ADMIN === true) return true;
+                        try {
+                            var u = JSON.parse(localStorage.getItem("VIC_ADMIN_USER") || "null");
+                            if (u && (u.isSuperAdmin || u.superAdmin || u.securityLevel === "alpha" || u.securityLevel === "Alpha")) return true;
+                        } catch (_) { }
+                        return false;
+                    }
+                    function perms() {
+                        try { return window.VIC_ADMIN_PERMISSIONS || JSON.parse(localStorage.getItem("VIC_ADMIN_PERMISSIONS") || "[]"); }
+                        catch (_) { return []; }
+                    }
+                    function can(view) {
+                        if (isSuperAdmin()) return true;
+                        var need = VIEW_PERM[view];
+                        if (!need) return true;
+                        if (need === "__super__") return false;
+                        return perms().indexOf(need) >= 0;
+                    }
+                    window.vicIsSuperAdmin = isSuperAdmin;
+                    window.vicAdminRole = role;
+                    // Idempotent: only touch the DOM when something actually changes
+                    window.vicApplyNavPermissions = function () {
+                        document.querySelectorAll(".nav-sub-btn[data-target-view]").forEach(function (btn) {
+                            var allowed = can(btn.getAttribute("data-target-view"));
+                            var isHidden = btn.classList.contains("hidden");
+                            if (!allowed && !isHidden) { btn.classList.add("hidden"); btn.style.display = "none"; }
+                            if (allowed && isHidden) { btn.classList.remove("hidden"); btn.style.display = ""; }
                         });
-                    })();
+                        document.querySelectorAll(".nav-group").forEach(function (g) {
+                            var count = 0;
+                            g.querySelectorAll(".nav-sub-btn").forEach(function (b) {
+                                if (!b.classList.contains("hidden") && b.style.display !== "none") count++;
+                            });
+                            var want = count ? "" : "none";
+                            if (g.style.display !== want) g.style.display = want;
+                        });
+                    };
+                    // NO MutationObserver — login handler and initializeModule call this explicitly
+                    document.addEventListener("DOMContentLoaded", function () {
+                        setTimeout(function () { try { vicApplyNavPermissions(); } catch (_) { } }, 500);
+                    });
+                })();
             </script>
             <script>
                 (function () {
@@ -9176,7 +9168,7 @@
 
                 console.log(`[API] → ${systemTarget} | ${actionTarget}`, payload);
 
-                const response = await fetch(url, {
+                const response = await vicFetch(url, {
                     method: "POST",
                     headers: {
                         "Content-Type": "text/plain;charset=utf-8",
@@ -9203,7 +9195,7 @@
                     coolAttempts++;
                     var waitMs = Math.max(1500, Number(result.retryAfterSec || 3) * 1000) * coolAttempts;
                     await new Promise(function (r) { setTimeout(r, waitMs); });
-                    const response2 = await fetch(url, {
+                    const response2 = await vicFetch(url, {
                         method: "POST",
                         headers: { "Content-Type": "text/plain;charset=utf-8", "Authorization": "Bearer " + (typeof SESSION_MASTER_TOKEN !== "undefined" && SESSION_MASTER_TOKEN ? SESSION_MASTER_TOKEN : (localStorage.getItem("VIC_MASTER_TOKEN") || "")), "X-Vic-Admin-Token": (typeof SESSION_MASTER_TOKEN !== "undefined" && SESSION_MASTER_TOKEN ? SESSION_MASTER_TOKEN : (localStorage.getItem("VIC_MASTER_TOKEN") || "")) },
                         body: JSON.stringify(payload),
@@ -9271,6 +9263,19 @@
             document.querySelectorAll('.vh-dropdown-menu.open').forEach(m => m.classList.remove('open'));
         });
 
+        // Authenticated calls also carry the token in the JSON body. If the API's CORS preflight rejects the
+        // custom Authorization / X-Vic-Admin-Token headers the browser throws "Failed to fetch" (TypeError),
+        // so retry once as a simple text/plain request (no preflight) instead of failing outright.
+        async function vicFetch(url, init) {
+            try {
+                return await fetch(url, init);
+            } catch (e) {
+                if (!(e instanceof TypeError) || !init || !init.headers) throw e;
+                const slim = Object.assign({}, init, { headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
+                return await fetch(url, slim);
+            }
+        }
+
         async function executeMultiFactorLogin(event) {
             if (event && event.preventDefault) event.preventDefault();
             const errBox = document.getElementById('loginErrorBox');
@@ -9300,7 +9305,7 @@
             try {
                 const response = await fetch(url, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8', 'Authorization': 'Bearer ' + (SESSION_MASTER_TOKEN || localStorage.getItem('VIC_MASTER_TOKEN') || ''), 'X-Vic-Admin-Token': (SESSION_MASTER_TOKEN || localStorage.getItem('VIC_MASTER_TOKEN') || '') },
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({
                         system: 'auth',
                         action: 'login',
@@ -9839,7 +9844,7 @@
                 return;
             }
 
-            fetch(WEBAPP_URL, {
+            vicFetch(WEBAPP_URL, {
                 method: "POST",
                 headers: { "Content-Type": "text/plain;charset=utf-8", "Authorization": "Bearer " + (typeof SESSION_MASTER_TOKEN !== "undefined" && SESSION_MASTER_TOKEN ? SESSION_MASTER_TOKEN : (localStorage.getItem("VIC_MASTER_TOKEN") || "")), "X-Vic-Admin-Token": (typeof SESSION_MASTER_TOKEN !== "undefined" && SESSION_MASTER_TOKEN ? SESSION_MASTER_TOKEN : (localStorage.getItem("VIC_MASTER_TOKEN") || "")) },
                 body: JSON.stringify({
