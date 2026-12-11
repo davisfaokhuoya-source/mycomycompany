@@ -6682,18 +6682,35 @@
                         "assessment-courses": "academy", "assessment-students": "academy",
                         "monitor-jobs": "monitor", "monitor-overview": "monitor"
                     };
-                    function role() { return window.VIC_ADMIN_ROLE || localStorage.getItem("VIC_ADMIN_ROLE") || "super"; }
+                    function role() {
+                        var r = window.VIC_ADMIN_ROLE || localStorage.getItem("VIC_ADMIN_ROLE") || "";
+                        return String(r || "super").toLowerCase().trim();
+                    }
+                    function isSuperAdmin() {
+                        // Programme RBAC: platform admin owns secrets/flags.
+                        // Legacy Master Engine used role string "super".
+                        var r = role();
+                        if (r === "super" || r === "super_admin" || r === "superadmin" || r === "admin") return true;
+                        if (window.VIC_IS_SUPER_ADMIN === true) return true;
+                        try {
+                            var u = JSON.parse(localStorage.getItem("VIC_ADMIN_USER") || "null");
+                            if (u && (u.isSuperAdmin || u.superAdmin || u.securityLevel === "alpha" || u.securityLevel === "Alpha")) return true;
+                        } catch (_) { }
+                        return false;
+                    }
                     function perms() {
                         try { return window.VIC_ADMIN_PERMISSIONS || JSON.parse(localStorage.getItem("VIC_ADMIN_PERMISSIONS") || "[]"); }
                         catch (_) { return []; }
                     }
                     function can(view) {
-                        if (role() === "super") return true;
+                        if (isSuperAdmin()) return true;
                         var need = VIEW_PERM[view];
                         if (!need) return true;
                         if (need === "__super__") return false;
                         return perms().indexOf(need) >= 0;
                     }
+                    window.vicIsSuperAdmin = isSuperAdmin;
+                    window.vicAdminRole = role;
                     // Idempotent: only touch the DOM when something actually changes
                     window.vicApplyNavPermissions = function () {
                         document.querySelectorAll(".nav-sub-btn[data-target-view]").forEach(function (btn) {
@@ -9309,12 +9326,23 @@
 
                 if (result.success && result.token) {
                     SESSION_MASTER_TOKEN = result.token;
-                    try { if (typeof window.__vicPhase0AfterLogin === 'function') window.__vicPhase0AfterLogin({ surface: 'admin', role: 'admin', token: result.token, userId: (result.user && (result.user.id || result.user.userId)) || null }); } catch (_p0) { }
+                    try { if (typeof window.__vicPhase0AfterLogin === 'function') window.__vicPhase0AfterLogin({ surface: 'admin', role: (result.role || (result.user && result.user.role) || 'super'), token: result.token, userId: (result.user && (result.user.id || result.user.userId)) || null }); } catch (_p0) { }
                     const displayName = result.name || email;
                     try {
-                        localStorage.setItem('VIC_ADMIN_ROLE', result.role || 'super');
+                        var _r = (result.role || result.userRole || (result.user && result.user.role) || 'super');
+                        if (/admin/i.test(String(_r)) && !/staff|partner|client/i.test(String(_r))) {
+                            // Platform admin from programme ≡ Master Engine super for secrets UI
+                            if (String(_r).toLowerCase() === 'admin') _r = 'super';
+                        }
+                        if (result.isSuperAdmin || result.superAdmin || (result.user && result.user.isSuperAdmin)) {
+                            _r = 'super';
+                            window.VIC_IS_SUPER_ADMIN = true;
+                            localStorage.setItem('VIC_IS_SUPER_ADMIN', '1');
+                        }
+                        localStorage.setItem('VIC_ADMIN_ROLE', _r);
                         localStorage.setItem('VIC_ADMIN_PERMISSIONS', JSON.stringify(result.permissions || []));
-                        window.VIC_ADMIN_ROLE = result.role || 'super';
+                        try { localStorage.setItem('VIC_ADMIN_USER', JSON.stringify(result.user || { role: _r, name: result.name })); } catch (_u) { }
+                        window.VIC_ADMIN_ROLE = _r;
                         window.VIC_ADMIN_PERMISSIONS = result.permissions || [];
                         setTimeout(function () { try { vicApplyNavPermissions(); } catch (_) { } }, 300);
                     } catch (_) { }
@@ -9330,7 +9358,11 @@
                     if (mainEl) { mainEl.classList.remove('hidden'); mainEl.style.display = 'flex'; }
                     try { toggleSystemLoader(false); } catch (_) { }
                     const wt = document.getElementById('welcomeTitle');
-                    if (wt) wt.innerText = 'Signed in: ' + displayName;
+                    if (wt) {
+                        var superLabel = (typeof isSuperAdmin === 'function' && isSuperAdmin()) || window.VIC_IS_SUPER_ADMIN || localStorage.getItem('VIC_IS_SUPER_ADMIN') === '1' || String(window.VIC_ADMIN_ROLE || localStorage.getItem('VIC_ADMIN_ROLE') || '').toLowerCase() === 'super';
+                        wt.innerHTML = 'Signed in: ' + (displayName || 'Admin') + (superLabel ? ' <span class="text-[10px] ml-2 px-2 py-0.5 rounded bg-emerald-900/50 text-emerald-300 border border-emerald-700">SUPER ADMIN</span>' : '');
+                    }
+                    try { if (typeof vicApplyNavPermissions === 'function') vicApplyNavPermissions(); } catch (_np) { }
 
                     if (typeof switchMasterHub === 'function') switchMasterHub('career');
                     if (typeof startAgentLivePolling === 'function') startAgentLivePolling();
@@ -24128,6 +24160,9 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                 var msg = (r && (r.message || r.error || r.errorCode)) || (r && r.success ? "Saved" : "Failed");
                 if (r && !r.success && /unknown secret/i.test(String(msg))) {
                     msg = "Backend rejected key \"" + key + "\". Add it to the server secret allow-list (or deploy programme secrets inventory). DeepSeek keys: DEEPSEEK_API_KEY / OPENAI_COMPAT_API_KEY.";
+                }
+                if (r && !r.success && /super admin only|not super|__super__/i.test(String(msg))) {
+                    msg = "API denied super-admin. Login role must be super/admin. Clear site data, log in again. Backend must set role=super or isSuperAdmin on login JWT.";
                 }
                 if (r && !r.success && /password|auth|credential|403|401/i.test(String(msg))) {
                     msg = msg + " — If password is correct, backend may expect a different field name or MFA step.";
