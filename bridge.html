@@ -2757,9 +2757,6 @@
                                 <button type="button" onclick="academyAdminRefresh()"
                                     class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-white">Refresh
                                     enrollments</button>
-                                <button type="button" onclick="academyAdminEnsureSheets()"
-                                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-slate-200">Ensure
-                                    sheets</button>
                             </div>
                         </div>
 
@@ -20958,8 +20955,10 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
             if (isNaN(amount) || amount < 0) amount = 0;
             var startVal = (document.getElementById("academyCourseStart") || {}).value || "";
             var endVal = (document.getElementById("academyCourseEnd") || {}).value || "";
+            var existingId = ((document.getElementById("academyCourseId") || {}).value || "").trim();
             var payload = {
-                courseId: ((document.getElementById("academyCourseId") || {}).value || "").trim(),
+                // New course: auto-generate the ID. Editing: keep the existing one.
+                courseId: existingId || ("CRS-" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase()),
                 courseName: name,
                 amount: amount,
                 status: (document.getElementById("academyCourseStatus") || {}).value || "Open",
@@ -20995,12 +20994,6 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
             } catch (e) { alert(e.message || e); }
         }
 
-        async function academyAdminEnsureSheets() {
-            try {
-                var r = await academyAdminCall("academyEnsureSheets", {});
-                alert((r && r.message) || JSON.stringify(r));
-            } catch (e) { alert(e.message || e); }
-        }
         async function academyAdminSetLink() {
             var link = (document.getElementById("academyTrainingLink") || {}).value || "";
             var courseId = (document.getElementById("academyLinkCourseId") || {}).value || "";
