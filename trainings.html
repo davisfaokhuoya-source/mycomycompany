@@ -1495,8 +1495,9 @@
                 return false;
             }
 
-            if (btn) { btn.disabled = true; btn.textContent = "Creating payment…"; }
-            setMsg("Creating your enrollment and payment link…", false);
+            var _isFree = isSelectedCourseFree();
+            if (btn) { btn.disabled = true; btn.textContent = _isFree ? "Enrolling…" : "Creating payment…"; }
+            setMsg(_isFree ? "Activating your free enrollment…" : "Creating your enrollment and payment link…", false);
 
             try {
                 var result = await callAPI("academyEnrollAndPay", {
@@ -1540,12 +1541,30 @@
             } finally {
                 if (btn) {
                     btn.disabled = false;
-                    btn.textContent = "Pay to activate enrollment";
+                    btn.textContent = isSelectedCourseFree() ? "Complete free enrollment" : "Pay to activate enrollment";
                 }
             }
             return false;
         }
 
+
+        function isSelectedCourseFree() {
+            var sel = document.getElementById("academy-course-select");
+            if (!sel || !sel.value) return false;
+            var list = (typeof academyCourseCacheAll !== "undefined" && academyCourseCacheAll) || [];
+            var found = list.find(function (c) { return String(c.courseId || "") === String(sel.value); });
+            if (!found) return false;
+            var amt = found.fullAmount != null ? Number(found.fullAmount) : Number(found.amount || 0);
+            return !isNaN(amt) && amt <= 0;
+        }
+        function syncEnrolModalButton() {
+            var btn = document.querySelector("#enrolModal button[type='submit'], #academy-enrol-submit");
+            if (!btn) return;
+            btn.textContent = isSelectedCourseFree() ? "Complete free enrollment" : "Pay to activate enrollment";
+        }
+        document.addEventListener("change", function (ev) {
+            if (ev && ev.target && ev.target.id === "academy-course-select") syncEnrolModalButton();
+        });
 
         function verifyCertificateSubmit() {
             var input = document.getElementById("certCodeInput") || document.getElementById("verify-cert-code") || document.querySelector("#verifyCertModal input");
@@ -3250,6 +3269,8 @@
             var now = Date.now();
             var f = academyActiveFilter || "upcoming";
             return list.filter(function (c) {
+                var st = String(c.status || "").toLowerCase();
+                if (c.isActive === false || st === "closed" || st === "hidden") return false;
                 var ctype = String(c.courseType || "scheduled").toLowerCase();
                 if (ctype === "self-paced" || ctype === "selfpaced") ctype = "self_paced";
                 if (f === "all") return true;
@@ -3482,7 +3503,7 @@
                         opt.textContent = courseName || courseId;
                         sel.appendChild(opt);
                     }
-                    sel.value = courseId;
+                    sel.value = courseId; try { syncEnrolModalButton(); } catch (_) {}
                 }
                 var search = document.getElementById("academy-course-search");
                 if (search) search.value = "";
