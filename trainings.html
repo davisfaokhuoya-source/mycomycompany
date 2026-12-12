@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="lib/animate/animate.min.css" />
     <link href="lib/lightbox/css/lightbox.min.css" rel="stylesheet">
-    <link href="lib/owlcarousel/assets.owl.carousel.min.css" rel="stylesheet">
+    <link href="lib/owlcarousel/assets/owl.carousel.min.css" rel="stylesheet">
     <link href="css/bootstrap.min.css" rel="stylesheet">
     <link href="css/style.css" rel="stylesheet">
     <link href="css/carousel.css" rel="stylesheet">
@@ -1118,7 +1118,7 @@
                         </div>
                         <div class="d-flex justify-content-between mb-4 small">
                             <label><input type="checkbox" class="me-2"> Remember me</label>
-                            <span onclick="forgotPasswordDemo()" class="text-brand cursor-pointer">Forgot?</span>
+                            <span onclick="forgotPassword()" class="text-brand cursor-pointer">Forgot?</span>
                         </div>
                         <button type="submit" class="btn btn-brand w-100 py-3">SIGN IN SECURELY</button>
                     </form>
@@ -1424,6 +1424,17 @@
                 enrolModal = _getModal("enrolModal");
                 if (enrolModal) enrolModal.show();
             } catch (e) { console.error(e); alert("Could not open registration form."); }
+        }
+
+        function showRegisterFromLogin() {
+            try { if (loginModal) loginModal.hide(); } catch (_) { }
+            showEnrolModal();
+        }
+
+        function forgotPassword() {
+            const email = (document.getElementById('login-email') || {}).value || '';
+            alert("Password reset isn't available online yet. Please contact support" +
+                (email ? " and quote " + email : "") + ".");
         }
 
         function showRegisterModal() {
@@ -1736,14 +1747,14 @@
                     userEmailForVerification = formData.email;
                     showSection('verificationSection');
                     document.getElementById('registrationVerifyStep').style.display = 'block';
-                    document.getElementById('certificateVerifyStep').style.display = 'none';
+                    const certStep = document.getElementById('certificateVerifyStep'); if (certStep) certStep.style.display = 'none';
                     alert("Verification code sent to " + formData.email);
 
                 } else if (result.status === "exists_not_verified") {
                     userEmailForVerification = formData.email;
                     showSection('verificationSection');
                     document.getElementById('registrationVerifyStep').style.display = 'block';
-                    document.getElementById('certificateVerifyStep').style.display = 'none';
+                    const certStep = document.getElementById('certificateVerifyStep'); if (certStep) certStep.style.display = 'none';
                     alert("This email is already registered but not verified yet.\nPlease enter the code sent to your email.");
 
                 } else if (result.status === "exists_verified") {
@@ -2332,13 +2343,6 @@
             location.reload();
         }
         // ==================== TEST ENGINE CONTINUED ====================
-        function nextQuestion() {
-            if (currentQuestionIndex < currentQuestions.length - 1) {
-                currentQuestionIndex++;
-                renderCurrentQuestion();
-            }
-        }
-
         function prevQuestion() {
             if (currentQuestionIndex > 0) {
                 currentQuestionIndex--;
@@ -2559,6 +2563,10 @@
         }
 
         async function verifyCertificatePublic() {
+            return verifyCertificatePublicModal();
+        }
+
+        async function _verifyCertificatePublicLegacy() {
             const certCode = document.getElementById('certId').value.trim().toUpperCase();
             const resultDiv = document.getElementById('verifyResult');
 
@@ -3548,22 +3556,6 @@
         function academyPickCourse(id) {
             registerForTrainingCourse(id, "");
         }
-
-        async function applyForCourse(courseId, courseName) {
-            if (!confirm(`Apply for assessment: "${courseName}"?\n\nAdmin will review and send payment details if required.`)) {
-                return;
-            }
-            try {
-                const result = await callAPI('applyForAssessment', {
-                    token: currentToken,
-                    courseId: courseId,
-                    courseName: courseName || ""
-                });
-                // ... rest unchanged
-            } catch (e) {
-                alert("Connection error. Please try again later.");
-            }
-        }
     </script>
 
 
@@ -3605,373 +3597,373 @@
     <!-- ===== PHASE 0: Contract & Identity bootstrap (schema v1.0.0) ===== -->
     <script>window.__VIC_SURFACE = "student";</script>
     <script>
-/**
- * The Victorias Ltd — Phase 0 bootstrap
- * Schema version: 1.0.0
- *
- * Include on every authenticated surface (and optionally public for flags):
- *   <script src="/programme/shared/js/vic-phase0-bootstrap.js"></script>
-    *
-    * Provides:
-    * window.VIC_SCHEMA_VERSION
-    * window.__VIC_SESSION
-    * window.vicCan(resource, action)
-    * window.vicFlag(key, defaultValue)
-    * window.vicLoadFlags()
-    * window.vicAuditBeacon(action, resourceType, resourceId, meta)
-    * window.vicAuthHeaders()
-    * window.vicNormalizeSessionFromLegacy()
-    */
-    (function (global) {
-    "use strict";
+        /**
+         * The Victorias Ltd — Phase 0 bootstrap
+         * Schema version: 1.0.0
+         *
+         * Include on every authenticated surface (and optionally public for flags):
+         *   <script src="/programme/shared/js/vic-phase0-bootstrap.js"><\/script>
+         *
+         * Provides:
+         *   window.VIC_SCHEMA_VERSION
+         *   window.__VIC_SESSION
+         *   window.vicCan(resource, action)
+         *   window.vicFlag(key, defaultValue)
+         *   window.vicLoadFlags()
+         *   window.vicAuditBeacon(action, resourceType, resourceId, meta)
+         *   window.vicAuthHeaders()
+         *   window.vicNormalizeSessionFromLegacy()
+         */
+        (function (global) {
+            "use strict";
 
-    var SCHEMA_VERSION = "1.0.0";
-    global.VIC_SCHEMA_VERSION = SCHEMA_VERSION;
+            var SCHEMA_VERSION = "1.0.0";
+            global.VIC_SCHEMA_VERSION = SCHEMA_VERSION;
 
-    global.__VIC_SESSION = global.__VIC_SESSION || {
-    userId: null,
-    role: null,
-    token: null,
-    status: null,
-    workAreas: null,
-    schemaVersion: SCHEMA_VERSION,
-    permissions: [],
-    flags: {}
-    };
+            global.__VIC_SESSION = global.__VIC_SESSION || {
+                userId: null,
+                role: null,
+                token: null,
+                status: null,
+                workAreas: null,
+                schemaVersion: SCHEMA_VERSION,
+                permissions: [],
+                flags: {}
+            };
 
-    global.__VIC_FLAGS = global.__VIC_FLAGS || {
-    "phase0.bootstrap": true,
-    "phase0.rbac_ui": true,
-    "phase0.audit_beacon": true
-    };
+            global.__VIC_FLAGS = global.__VIC_FLAGS || {
+                "phase0.bootstrap": true,
+                "phase0.rbac_ui": true,
+                "phase0.audit_beacon": true
+            };
 
-    /** Inline fallback matrix if JSON file not loaded */
-    var FALLBACK_MATRIX = {
-    admin: {
-    party: ["read", "create", "update", "delete", "export"],
-    user_account: ["read", "create", "update", "delete", "assign"],
-    feature_flag: ["read", "update"],
-    settings: ["read", "update"],
-    audit: ["read", "export"],
-    engagement: ["read", "create", "update", "delete"],
-    work_item: ["read", "create", "update", "transition", "approve", "assign"],
-    payment: ["read", "create", "update", "refund"],
-    artifact: ["read", "create", "update", "delete"],
-    campaign: ["read", "create", "update", "assign"],
-    course: ["read", "create", "update", "delete"]
-    },
-    staff: {
-    party: ["read", "create", "update"],
-    user_account: ["read"],
-    feature_flag: ["read"],
-    settings: ["read"],
-    audit: ["read"],
-    engagement: ["read", "create", "update"],
-    work_item: ["read", "create", "update", "transition", "approve", "assign"],
-    payment: ["read", "create"],
-    artifact: ["read", "create", "update"],
-    campaign: ["read", "create", "update"],
-    course: ["read", "update"]
-    },
-    partner: {
-    party: ["read", "create", "update"],
-    user_account: ["read", "update"],
-    feature_flag: ["read"],
-    work_item: ["read", "create", "update", "transition"],
-    payment: ["read", "create"],
-    artifact: ["read", "create"],
-    campaign: ["read", "create", "update"],
-    course: ["read"],
-    engagement: ["read", "create"]
-    },
-    client: {
-    party: ["read", "update"],
-    user_account: ["read", "update"],
-    feature_flag: ["read"],
-    engagement: ["read", "update"],
-    work_item: ["read", "create", "transition"],
-    payment: ["read", "create"],
-    artifact: ["read", "create"],
-    campaign: ["read"],
-    course: ["read"]
-    },
-    student: {
-    party: ["read", "update"],
-    user_account: ["read", "update"],
-    feature_flag: ["read"],
-    payment: ["read", "create"],
-    artifact: ["read"],
-    course: ["read", "create"]
-    }
-    };
+            /** Inline fallback matrix if JSON file not loaded */
+            var FALLBACK_MATRIX = {
+                admin: {
+                    party: ["read", "create", "update", "delete", "export"],
+                    user_account: ["read", "create", "update", "delete", "assign"],
+                    feature_flag: ["read", "update"],
+                    settings: ["read", "update"],
+                    audit: ["read", "export"],
+                    engagement: ["read", "create", "update", "delete"],
+                    work_item: ["read", "create", "update", "transition", "approve", "assign"],
+                    payment: ["read", "create", "update", "refund"],
+                    artifact: ["read", "create", "update", "delete"],
+                    campaign: ["read", "create", "update", "assign"],
+                    course: ["read", "create", "update", "delete"]
+                },
+                staff: {
+                    party: ["read", "create", "update"],
+                    user_account: ["read"],
+                    feature_flag: ["read"],
+                    settings: ["read"],
+                    audit: ["read"],
+                    engagement: ["read", "create", "update"],
+                    work_item: ["read", "create", "update", "transition", "approve", "assign"],
+                    payment: ["read", "create"],
+                    artifact: ["read", "create", "update"],
+                    campaign: ["read", "create", "update"],
+                    course: ["read", "update"]
+                },
+                partner: {
+                    party: ["read", "create", "update"],
+                    user_account: ["read", "update"],
+                    feature_flag: ["read"],
+                    work_item: ["read", "create", "update", "transition"],
+                    payment: ["read", "create"],
+                    artifact: ["read", "create"],
+                    campaign: ["read", "create", "update"],
+                    course: ["read"],
+                    engagement: ["read", "create"]
+                },
+                client: {
+                    party: ["read", "update"],
+                    user_account: ["read", "update"],
+                    feature_flag: ["read"],
+                    engagement: ["read", "update"],
+                    work_item: ["read", "create", "transition"],
+                    payment: ["read", "create"],
+                    artifact: ["read", "create"],
+                    campaign: ["read"],
+                    course: ["read"]
+                },
+                student: {
+                    party: ["read", "update"],
+                    user_account: ["read", "update"],
+                    feature_flag: ["read"],
+                    payment: ["read", "create"],
+                    artifact: ["read"],
+                    course: ["read", "create"]
+                }
+            };
 
-    function getMatrix() {
-    if (global.__VIC_RBAC && global.__VIC_RBAC.matrix) return global.__VIC_RBAC.matrix;
-    return FALLBACK_MATRIX;
-    }
+            function getMatrix() {
+                if (global.__VIC_RBAC && global.__VIC_RBAC.matrix) return global.__VIC_RBAC.matrix;
+                return FALLBACK_MATRIX;
+            }
 
-    /**
-    * Map legacy surface session variables into __VIC_SESSION.
-    * Call after login success on each surface.
-    */
-    global.vicNormalizeSessionFromLegacy = function (hints) {
-    hints = hints || {};
-    var s = global.__VIC_SESSION;
-    s.schemaVersion = SCHEMA_VERSION;
+            /**
+             * Map legacy surface session variables into __VIC_SESSION.
+             * Call after login success on each surface.
+             */
+            global.vicNormalizeSessionFromLegacy = function (hints) {
+                hints = hints || {};
+                var s = global.__VIC_SESSION;
+                s.schemaVersion = SCHEMA_VERSION;
 
-    // Token discovery
-    var token =
-    hints.token ||
-    s.token ||
-    global.SESSION_MASTER_TOKEN ||
-    global.adminToken ||
-    global.currentToken ||
-    null;
-    try {
-    if (!token && global.localStorage) {
-    token =
-    localStorage.getItem("adminToken") ||
-    localStorage.getItem("victoriasToken") ||
-    localStorage.getItem("clientToken") ||
-    localStorage.getItem("academyToken") ||
-    token;
-    }
-    } catch (_) {}
+                // Token discovery
+                var token =
+                    hints.token ||
+                    s.token ||
+                    global.SESSION_MASTER_TOKEN ||
+                    global.adminToken ||
+                    global.currentToken ||
+                    null;
+                try {
+                    if (!token && global.localStorage) {
+                        token =
+                            localStorage.getItem("adminToken") ||
+                            localStorage.getItem("victoriasToken") ||
+                            localStorage.getItem("clientToken") ||
+                            localStorage.getItem("academyToken") ||
+                            token;
+                    }
+                } catch (_) { }
 
-    s.token = token || null;
+                s.token = token || null;
 
-    // Role discovery
-    var role = hints.role || s.role || null;
-    if (!role && hints.surface) {
-    var map = {
-    admin: "admin",
-    staff: "staff",
-    partner: "partner",
-    career: "partner",
-    client: "client",
-    academy: "student",
-    student: "student"
-    };
-    role = map[hints.surface] || null;
-    }
-    if (!role) {
-    try {
-    var u = hints.user || global.currentUser || null;
-    if (!u && global.localStorage) {
-    var raw = localStorage.getItem("victoriasUser");
-    if (raw) u = JSON.parse(raw);
-    }
-    if (u && u.role) role = u.role;
-    } catch (_) {}
-    }
-    s.role = role;
+                // Role discovery
+                var role = hints.role || s.role || null;
+                if (!role && hints.surface) {
+                    var map = {
+                        admin: "admin",
+                        staff: "staff",
+                        partner: "partner",
+                        career: "partner",
+                        client: "client",
+                        academy: "student",
+                        student: "student"
+                    };
+                    role = map[hints.surface] || null;
+                }
+                if (!role) {
+                    try {
+                        var u = hints.user || global.currentUser || null;
+                        if (!u && global.localStorage) {
+                            var raw = localStorage.getItem("victoriasUser");
+                            if (raw) u = JSON.parse(raw);
+                        }
+                        if (u && u.role) role = u.role;
+                    } catch (_) { }
+                }
+                s.role = role;
 
-    if (hints.userId) s.userId = hints.userId;
-    if (hints.status) s.status = hints.status;
-    if (hints.workAreas) s.workAreas = hints.workAreas;
-    if (hints.permissions) s.permissions = hints.permissions;
+                if (hints.userId) s.userId = hints.userId;
+                if (hints.status) s.status = hints.status;
+                if (hints.workAreas) s.workAreas = hints.workAreas;
+                if (hints.permissions) s.permissions = hints.permissions;
 
-    try {
-    if (global.localStorage) {
-    localStorage.setItem("vicSchemaVersion", SCHEMA_VERSION);
-    }
-    } catch (_) {}
+                try {
+                    if (global.localStorage) {
+                        localStorage.setItem("vicSchemaVersion", SCHEMA_VERSION);
+                    }
+                } catch (_) { }
 
-    return s;
-    };
+                return s;
+            };
 
-    /** Authorization headers for gateway calls */
-    global.vicAuthHeaders = function () {
-    var h = {
-    "Content-Type": "application/json",
-    "X-Vic-Schema-Version": SCHEMA_VERSION
-    };
-    var t = global.__VIC_SESSION && global.__VIC_SESSION.token;
-    if (t) h.Authorization = "Bearer " + t;
-    return h;
-    };
+            /** Authorization headers for gateway calls */
+            global.vicAuthHeaders = function () {
+                var h = {
+                    "Content-Type": "application/json",
+                    "X-Vic-Schema-Version": SCHEMA_VERSION
+                };
+                var t = global.__VIC_SESSION && global.__VIC_SESSION.token;
+                if (t) h.Authorization = "Bearer " + t;
+                return h;
+            };
 
-    /**
-    * Client-side permission check (non-authoritative).
-    * vicCan("work_item", "approve")
-    */
-    global.vicCan = function (resource, action) {
-    if (!global.vicFlag("phase0.rbac_ui", true)) return true;
-    var role = (global.__VIC_SESSION && global.__VIC_SESSION.role) || null;
-    if (!role) return false;
-    if (role === "admin") return true;
-    var matrix = getMatrix();
-    var row = matrix[role] || {};
-    var actions = row[resource] || [];
-    return actions.indexOf(action) !== -1;
-    };
+            /**
+             * Client-side permission check (non-authoritative).
+             * vicCan("work_item", "approve")
+             */
+            global.vicCan = function (resource, action) {
+                if (!global.vicFlag("phase0.rbac_ui", true)) return true;
+                var role = (global.__VIC_SESSION && global.__VIC_SESSION.role) || null;
+                if (!role) return false;
+                if (role === "admin") return true;
+                var matrix = getMatrix();
+                var row = matrix[role] || {};
+                var actions = row[resource] || [];
+                return actions.indexOf(action) !== -1;
+            };
 
-    /** Partner work-area gate (Phase 1 types; safe no-op if no profile) */
-    global.vicPartnerCanType = function (workItemType) {
-    var role = global.__VIC_SESSION && global.__VIC_SESSION.role;
-    if (role !== "partner") return true;
-    var areas = (global.__VIC_SESSION && global.__VIC_SESSION.workAreas) || {};
-    var map = (global.__VIC_RBAC && global.__VIC_RBAC.partnerWorkAreas) || {
-    ops: ["document_generate"],
-    compliance: ["compliance_submit"],
-    campaigns: ["campaign_task", "social_post"],
-    package_sales: ["package_sales_task"],
-    lead_gen: ["lead_task"]
-    };
-    var allowed = false;
-    Object.keys(map).forEach(function (area) {
-    if (areas[area] && map[area].indexOf(workItemType) !== -1) allowed = true;
-    });
-    return allowed;
-    };
+            /** Partner work-area gate (Phase 1 types; safe no-op if no profile) */
+            global.vicPartnerCanType = function (workItemType) {
+                var role = global.__VIC_SESSION && global.__VIC_SESSION.role;
+                if (role !== "partner") return true;
+                var areas = (global.__VIC_SESSION && global.__VIC_SESSION.workAreas) || {};
+                var map = (global.__VIC_RBAC && global.__VIC_RBAC.partnerWorkAreas) || {
+                    ops: ["document_generate"],
+                    compliance: ["compliance_submit"],
+                    campaigns: ["campaign_task", "social_post"],
+                    package_sales: ["package_sales_task"],
+                    lead_gen: ["lead_task"]
+                };
+                var allowed = false;
+                Object.keys(map).forEach(function (area) {
+                    if (areas[area] && map[area].indexOf(workItemType) !== -1) allowed = true;
+                });
+                return allowed;
+            };
 
-    global.vicFlag = function (key, defaultValue) {
-    if (defaultValue === undefined) defaultValue = false;
-    var flags = global.__VIC_FLAGS || {};
-    if (Object.prototype.hasOwnProperty.call(flags, key)) return !!flags[key];
-    if (global.__VIC_SESSION && global.__VIC_SESSION.flags &&
-    Object.prototype.hasOwnProperty.call(global.__VIC_SESSION.flags, key)) {
-    return !!global.__VIC_SESSION.flags[key];
-    }
-    return defaultValue;
-    };
+            global.vicFlag = function (key, defaultValue) {
+                if (defaultValue === undefined) defaultValue = false;
+                var flags = global.__VIC_FLAGS || {};
+                if (Object.prototype.hasOwnProperty.call(flags, key)) return !!flags[key];
+                if (global.__VIC_SESSION && global.__VIC_SESSION.flags &&
+                    Object.prototype.hasOwnProperty.call(global.__VIC_SESSION.flags, key)) {
+                    return !!global.__VIC_SESSION.flags[key];
+                }
+                return defaultValue;
+            };
 
-    /**
-    * Load effective flags from gateway. Safe if endpoint missing.
-    * @param {function} bridgeFn - async (system, action, payload) => result
-    */
-    global.vicLoadFlags = async function (bridgeFn) {
-    if (typeof bridgeFn !== "function") return global.__VIC_FLAGS;
-    try {
-    var res = await bridgeFn("platform", "platform-get-feature-flags", {});
-    if (res && res.success && res.flags) {
-    global.__VIC_FLAGS = Object.assign({}, global.__VIC_FLAGS, res.flags);
-    } else if (res && res.success && res.data && res.data.flags) {
-    global.__VIC_FLAGS = Object.assign({}, global.__VIC_FLAGS, res.data.flags);
-    }
-    } catch (e) {
-    try { console.warn("[vic-phase0] flags load failed", e); } catch (_) {}
-    }
-    return global.__VIC_FLAGS;
-    };
+            /**
+             * Load effective flags from gateway. Safe if endpoint missing.
+             * @param {function} bridgeFn - async (system, action, payload) => result
+             */
+            global.vicLoadFlags = async function (bridgeFn) {
+                if (typeof bridgeFn !== "function") return global.__VIC_FLAGS;
+                try {
+                    var res = await bridgeFn("platform", "platform-get-feature-flags", {});
+                    if (res && res.success && res.flags) {
+                        global.__VIC_FLAGS = Object.assign({}, global.__VIC_FLAGS, res.flags);
+                    } else if (res && res.success && res.data && res.data.flags) {
+                        global.__VIC_FLAGS = Object.assign({}, global.__VIC_FLAGS, res.data.flags);
+                    }
+                } catch (e) {
+                    try { console.warn("[vic-phase0] flags load failed", e); } catch (_) { }
+                }
+                return global.__VIC_FLAGS;
+            };
 
-    /** Optional UI audit beacon */
-    global.vicAuditBeacon = async function (action, resourceType, resourceId, meta, bridgeFn) {
-    if (!global.vicFlag("phase0.audit_beacon", true)) return;
-    if (typeof bridgeFn !== "function") return;
-    try {
-    await bridgeFn("platform", "audit-beacon", {
-    action: action,
-    resourceType: resourceType || "ui",
-    resourceId: resourceId || "",
-    meta: meta || {},
-    schemaVersion: SCHEMA_VERSION
-    });
-    } catch (_) {}
-    };
+            /** Optional UI audit beacon */
+            global.vicAuditBeacon = async function (action, resourceType, resourceId, meta, bridgeFn) {
+                if (!global.vicFlag("phase0.audit_beacon", true)) return;
+                if (typeof bridgeFn !== "function") return;
+                try {
+                    await bridgeFn("platform", "audit-beacon", {
+                        action: action,
+                        resourceType: resourceType || "ui",
+                        resourceId: resourceId || "",
+                        meta: meta || {},
+                        schemaVersion: SCHEMA_VERSION
+                    });
+                } catch (_) { }
+            };
 
-    /** Wrap fetch/bridge payloads with schema version */
-    global.vicWithSchema = function (payload) {
-    payload = payload || {};
-    payload.schemaVersion = SCHEMA_VERSION;
-    return payload;
-    };
+            /** Wrap fetch/bridge payloads with schema version */
+            global.vicWithSchema = function (payload) {
+                payload = payload || {};
+                payload.schemaVersion = SCHEMA_VERSION;
+                return payload;
+            };
 
-    /** Hide elements marked data-vic-can="resource:action" when not permitted */
-    global.vicApplyRbacDom = function (root) {
-    if (!global.vicFlag("phase0.rbac_ui", true)) return;
-    root = root || document;
-    var nodes = root.querySelectorAll("[data-vic-can]");
-    Array.prototype.forEach.call(nodes, function (el) {
-    var spec = (el.getAttribute("data-vic-can") || "").split(":");
-    var resource = spec[0];
-    var action = spec[1] || "read";
-    var ok = global.vicCan(resource, action);
-    if (!ok) {
-    el.setAttribute("hidden", "hidden");
-    el.setAttribute("aria-disabled", "true");
-    if (el.tagName === "BUTTON" || el.tagName === "A") {
-    el.style.display = "none";
-    }
-    }
-    });
-    };
+            /** Hide elements marked data-vic-can="resource:action" when not permitted */
+            global.vicApplyRbacDom = function (root) {
+                if (!global.vicFlag("phase0.rbac_ui", true)) return;
+                root = root || document;
+                var nodes = root.querySelectorAll("[data-vic-can]");
+                Array.prototype.forEach.call(nodes, function (el) {
+                    var spec = (el.getAttribute("data-vic-can") || "").split(":");
+                    var resource = spec[0];
+                    var action = spec[1] || "read";
+                    var ok = global.vicCan(resource, action);
+                    if (!ok) {
+                        el.setAttribute("hidden", "hidden");
+                        el.setAttribute("aria-disabled", "true");
+                        if (el.tagName === "BUTTON" || el.tagName === "A") {
+                            el.style.display = "none";
+                        }
+                    }
+                });
+            };
 
-    // Auto-normalize on load if possible
-    try {
-    global.vicNormalizeSessionFromLegacy({});
-    } catch (_) {}
+            // Auto-normalize on load if possible
+            try {
+                global.vicNormalizeSessionFromLegacy({});
+            } catch (_) { }
 
-    try {
-    if (global.document && global.document.dispatchEvent) {
-    global.document.dispatchEvent(
-    new CustomEvent("vic:phase0-ready", { detail: { schemaVersion: SCHEMA_VERSION } })
-    );
-    }
-    } catch (_) {}
-    })(typeof window !== "undefined" ? window : globalThis);
+            try {
+                if (global.document && global.document.dispatchEvent) {
+                    global.document.dispatchEvent(
+                        new CustomEvent("vic:phase0-ready", { detail: { schemaVersion: SCHEMA_VERSION } })
+                    );
+                }
+            } catch (_) { }
+        })(typeof window !== "undefined" ? window : globalThis);
 
     </script>
 
     <script>
-(function () {
-  function bridge(system, action, payload) {
-    if (typeof window.executeSecureBridgeCall === "function")
-      return window.executeSecureBridgeCall(system, action, payload);
-    if (typeof window.callGateway === "function")
-      return window.callGateway(system, action, payload);
-    if (typeof window.apiCall === "function")
-      return window.apiCall(action, payload);
-    if (typeof window.callAPI === "function")
-      return window.callAPI(action, payload);
-    return Promise.resolve({ success: false, message: "No bridge" });
-  }
-  function afterLoginNormalize(extra) {
-    try {
-      window.vicNormalizeSessionFromLegacy(Object.assign({
-        surface: window.__VIC_SURFACE || "admin"
-      }, extra || {}));
-      if (window.__VIC_SESSION && window.__VIC_SESSION.token) {
-        window.vicLoadFlags(bridge);
-      }
-      window.vicApplyRbacDom(document);
-    } catch (e) { console.warn("[phase0]", e); }
-  }
-  document.addEventListener("vic:phase0-ready", function () { afterLoginNormalize({}); });
-  document.addEventListener("click", function () {
-    setTimeout(function () { try { window.vicApplyRbacDom(document); } catch (_) {} }, 300);
-  }, true);
-  function patchBridge(name) {
-    var orig = window[name];
-    if (typeof orig !== "function" || orig.__vicPhase0) return;
-    window[name] = function () {
-      var args = Array.prototype.slice.call(arguments);
-      try {
-        if (name === "executeSecureBridgeCall" && args[2] && typeof args[2] === "object") {
-          args[2] = window.vicWithSchema(args[2]);
-        } else if (name === "callGateway" && args[2] && typeof args[2] === "object") {
-          args[2] = window.vicWithSchema(args[2]);
-        } else if ((name === "callAPI" || name === "apiCall") && args[1] && typeof args[1] === "object") {
-          args[1] = window.vicWithSchema(args[1]);
-        }
-      } catch (_) {}
-      return orig.apply(this, args);
-    };
-    window[name].__vicPhase0 = true;
-  }
-  var tries = 0;
-  (function waitPatch() {
-    ["executeSecureBridgeCall", "callGateway", "callAPI", "apiCall"].forEach(patchBridge);
-    if (tries++ < 40) setTimeout(waitPatch, 250);
-  })();
-  window.__vicPhase0AfterLogin = afterLoginNormalize;
-})();
+        (function () {
+            function bridge(system, action, payload) {
+                if (typeof window.executeSecureBridgeCall === "function")
+                    return window.executeSecureBridgeCall(system, action, payload);
+                if (typeof window.callGateway === "function")
+                    return window.callGateway(system, action, payload);
+                if (typeof window.apiCall === "function")
+                    return window.apiCall(action, payload);
+                if (typeof window.callAPI === "function")
+                    return window.callAPI(action, payload);
+                return Promise.resolve({ success: false, message: "No bridge" });
+            }
+            function afterLoginNormalize(extra) {
+                try {
+                    window.vicNormalizeSessionFromLegacy(Object.assign({
+                        surface: window.__VIC_SURFACE || "admin"
+                    }, extra || {}));
+                    if (window.__VIC_SESSION && window.__VIC_SESSION.token) {
+                        window.vicLoadFlags(bridge);
+                    }
+                    window.vicApplyRbacDom(document);
+                } catch (e) { console.warn("[phase0]", e); }
+            }
+            document.addEventListener("vic:phase0-ready", function () { afterLoginNormalize({}); });
+            document.addEventListener("click", function () {
+                setTimeout(function () { try { window.vicApplyRbacDom(document); } catch (_) { } }, 300);
+            }, true);
+            function patchBridge(name) {
+                var orig = window[name];
+                if (typeof orig !== "function" || orig.__vicPhase0) return;
+                window[name] = function () {
+                    var args = Array.prototype.slice.call(arguments);
+                    try {
+                        if (name === "executeSecureBridgeCall" && args[2] && typeof args[2] === "object") {
+                            args[2] = window.vicWithSchema(args[2]);
+                        } else if (name === "callGateway" && args[2] && typeof args[2] === "object") {
+                            args[2] = window.vicWithSchema(args[2]);
+                        } else if ((name === "callAPI" || name === "apiCall") && args[1] && typeof args[1] === "object") {
+                            args[1] = window.vicWithSchema(args[1]);
+                        }
+                    } catch (_) { }
+                    return orig.apply(this, args);
+                };
+                window[name].__vicPhase0 = true;
+            }
+            var tries = 0;
+            (function waitPatch() {
+                ["executeSecureBridgeCall", "callGateway", "callAPI", "apiCall"].forEach(patchBridge);
+                if (tries++ < 40) setTimeout(waitPatch, 250);
+            })();
+            window.__vicPhase0AfterLogin = afterLoginNormalize;
+        })();
     </script>
 
     <!-- ===== PHASE 1: Work system helpers ===== -->
 
     <script>
-/* Phase 1 defaults for programme surfaces — backend may override via platform-get-feature-flags */
+        /* Phase 1 defaults for programme surfaces — backend may override via platform-get-feature-flags */
         window.__VIC_FLAGS = Object.assign({
             "phase0.bootstrap": true,
             "phase0.rbac_ui": true,
@@ -5003,7 +4995,6 @@
         })(typeof window !== "undefined" ? window : globalThis);
 
     </script>
-
 </body>
 
 </html>
