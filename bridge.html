@@ -20942,10 +20942,25 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                         (c.isActive
                             ? '<button type="button" class="text-[10px] px-2 py-1 rounded bg-slate-800 text-amber-300" onclick="academyAdminToggleCourse(\'' + id + '\', false)">Close</button>'
                             : '<button type="button" class="text-[10px] px-2 py-1 rounded bg-emerald-900 text-emerald-200" onclick="academyAdminToggleCourse(\'' + id + '\', true)">Open</button>') +
+                        '<button type="button" class="text-[10px] px-2 py-1 rounded bg-rose-950 border border-rose-800/60 text-rose-300 hover:bg-rose-900" onclick="academyAdminDeleteCourse(\'' + id + '\')">Delete</button>' +
                         '</td></tr>';
                 }).join("");
             } catch (err) {
                 body.innerHTML = '<tr><td colspan="6" class="p-3 text-amber-400">' + (err.message || err) + '</td></tr>';
+            }
+        }
+        async function academyAdminDeleteCourse(courseId) {
+            if (!courseId) return;
+            if (!confirm("Permanently delete course " + courseId + "? This cannot be undone.")) return;
+            try {
+                var r = await academyAdminCall("academy-delete-course", { courseId: courseId });
+                if (!r || !r.success) {
+                    alert((r && r.message) || "Failed to delete course");
+                    return;
+                }
+                await academyAdminLoadCourses();
+            } catch (err) {
+                alert(err.message || err);
             }
         }
         async function academyAdminSaveCourse() {
