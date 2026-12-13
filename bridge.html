@@ -6292,8 +6292,13 @@
                     etc.</p>
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2 text-sm">
-                        <input id="obKey" placeholder="key: campaigns | noreply | support | billing"
-                            class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs" />
+                        <select id="obKey" onchange="vicFillOutboundForm(this.value)"
+                                class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs text-slate-200">
+                                <option value="campaigns">campaigns</option>
+                                <option value="noreply">noreply</option>
+                                <option value="support">support</option>
+                                <option value="billing">billing</option>
+                            </select>
                         <input id="obLabel" placeholder="Label"
                             class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
                         <input id="obFromName" placeholder="From name"
@@ -6468,21 +6473,38 @@
                         if (r.success) vicLoadStaff();
                     };
 
+                    window._outboundIdentities = [];
+
+                    window.vicFillOutboundForm = function (selectedKey) {
+                        var item = (window._outboundIdentities || []).find(function (x) {
+                            return x.key === selectedKey;
+                        }) || {};
+                        document.getElementById("obLabel").value = item.label || "";
+                        document.getElementById("obFromName").value = item.fromName || "";
+                        document.getElementById("obFromEmail").value = item.fromEmail || "";
+                        document.getElementById("obReplyTo").value = item.replyTo || "";
+                        document.getElementById("obPurpose").value = item.purpose || "";
+                    };
+
                     window.vicLoadOutbound = async function () {
                         var r = await bridge("admin-list-outbound-emails", {});
+                        window._outboundIdentities = (r && r.identities) || [];
+                        var keyEl = document.getElementById("obKey");
+                        if (keyEl) vicFillOutboundForm(keyEl.value);
                         var tb = document.getElementById("obTable");
                         if (!tb) return;
-                        tb.innerHTML = ((r && r.identities) || []).map(function (i) {
+                        tb.innerHTML = window._outboundIdentities.map(function (i) {
                             return "<tr class='border-t border-slate-800'><td class='p-1 font-mono'>" + esc(i.key) + "</td><td>" + esc(i.fromName) + " &lt;" + esc(i.fromEmail) + "&gt;</td>" +
                                 "<td><button type='button' class='text-red-400' data-k='" + esc(i.key) + "'>Del</button></td></tr>";
                         }).join("") || "<tr><td class='p-2 text-slate-500'>None yet</td></tr>";
-                        tb.querySelectorAll("[data-k]").forEach(function (b) {
+                        tb.querySelectorAll("button").forEach(function (b) {
                             b.onclick = async function () {
                                 await bridge("admin-delete-outbound-email", { key: b.getAttribute("data-k") });
                                 vicLoadOutbound();
                             };
                         });
                     };
+
                     window.vicSaveOutbound = async function () {
                         var r = await bridge("admin-set-outbound-email", {
                             key: (document.getElementById("obKey") || {}).value,
