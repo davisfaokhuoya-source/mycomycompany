@@ -1527,6 +1527,10 @@
                 var payUrl = result.paymentLink || result.link
                     || (result.data && (result.data.paymentLink || result.data.link))
                     || "";
+                if (result && (result.free || result.enrolled || result.status === "active")) {
+                    setMsg(result.message || "Free course enrollment activated! Check your email for access details.", false);
+                    return false;
+                }
                 if (payUrl) {
                     setMsg("Redirecting to secure payment. Your place activates after payment.", false);
                     window.location.assign(payUrl);
@@ -1549,12 +1553,15 @@
 
 
         function isSelectedCourseFree() {
-            var sel = document.getElementById("academy-course-select");
+            var sel = document.querySelector("#enrolModal #academy-course-select") || document.getElementById("academy-course-select");
             if (!sel || !sel.value) return false;
             var list = (typeof academyCourseCacheAll !== "undefined" && academyCourseCacheAll) || [];
             var found = list.find(function (c) { return String(c.courseId || "") === String(sel.value); });
             if (!found) return false;
-            var amt = found.fullAmount != null ? Number(found.fullAmount) : Number(found.amount || 0);
+            var eb = Number(found.earlyBirdAmount || 0);
+            var full = found.fullAmount != null ? Number(found.fullAmount) : Number(found.amount || 0);
+            var ebActive = eb > 0 && (!found.earlyBirdUntil || new Date(found.earlyBirdUntil).getTime() > Date.now());
+            var amt = ebActive ? eb : full;
             return !isNaN(amt) && amt <= 0;
         }
         function syncEnrolModalButton() {
@@ -3210,7 +3217,7 @@
 
         async function academyLoadCourses() {
             const cards = document.getElementById("academy-course-cards");
-            const sel = document.getElementById("academy-course-select");
+            const sel = document.querySelector("#enrolModal #academy-course-select") || document.getElementById("academy-course-select");
             if (!cards) return;
             cards.innerHTML = '<div class="col-12 text-center text-muted py-4">Loading courses…</div>';
             try {
@@ -3286,7 +3293,7 @@
 
         function academyRenderCourses() {
             const cards = document.getElementById("academy-course-cards");
-            const sel = document.getElementById("academy-course-select");
+            const sel = document.querySelector("#enrolModal #academy-course-select") || document.getElementById("academy-course-select");
             if (!cards) return;
             var filtered = academyFilterList(academyCourseCacheAll);
             academyCourseCache = filtered;
@@ -3490,21 +3497,20 @@
             courseId = String(courseId || "").trim();
             courseName = String(courseName || "").trim();
             try {
-                var sel = document.getElementById("academy-course-select");
-                if (sel) {
-                    // ensure option exists
-                    var found = false;
-                    for (var i = 0; i < sel.options.length; i++) {
-                        if (sel.options[i].value === courseId) { found = true; break; }
-                    }
-                    if (!found && courseId) {
-                        var opt = document.createElement("option");
-                        opt.value = courseId;
-                        opt.textContent = courseName || courseId;
-                        sel.appendChild(opt);
-                    }
-                    sel.value = courseId; try { syncEnrolModalButton(); } catch (_) {}
+                document.querySelectorAll("#academy-course-select, #enrolModal select").forEach(function (sel) {
+                var found = false;
+                for (var i = 0; i < sel.options.length; i++) {
+                    if (String(sel.options[i].value) === String(courseId)) { found = true; break; }
                 }
+                if (!found && courseId) {
+                    var opt = document.createElement("option");
+                    opt.value = courseId;
+                    opt.textContent = courseName || courseId;
+                    sel.appendChild(opt);
+                }
+                sel.value = courseId;
+            });
+            try { syncEnrolModalButton(); } catch (_) {}
                 var search = document.getElementById("academy-course-search");
                 if (search) search.value = "";
             } catch (_) { }
