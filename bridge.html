@@ -6294,10 +6294,13 @@
                     <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2 text-sm">
                         <select id="obKey" onchange="vicFillOutboundForm(this.value)"
                                 class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-xs text-slate-200">
-                                <option value="campaigns">campaigns</option>
-                                <option value="noreply">noreply</option>
-                                <option value="support">support</option>
-                                <option value="billing">billing</option>
+                                <option value="noreply">noreply (System &amp; alerts)</option>
+                                <option value="campaigns">campaigns (Marketing &amp; bulk)</option>
+                                <option value="outreach">outreach (Cold outreach)</option>
+                                <option value="support">support (Client portal &amp; help)</option>
+                                <option value="billing">billing (Invoices &amp; payments)</option>
+                                <option value="documents">documents (Document delivery)</option>
+                                <option value="academy">academy (Trainings &amp; certificates)</option>
                             </select>
                         <input id="obLabel" placeholder="Label"
                             class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5" />
@@ -6490,7 +6493,18 @@
                         var r = await bridge("admin-list-outbound-emails", {});
                         window._outboundIdentities = (r && r.identities) || [];
                         var keyEl = document.getElementById("obKey");
-                        if (keyEl) vicFillOutboundForm(keyEl.value);
+                        if (keyEl) {
+                            var existing = Array.from(keyEl.options).map(function (o) { return o.value; });
+                            window._outboundIdentities.forEach(function (i) {
+                                if (i.key && existing.indexOf(i.key) === -1) {
+                                    var opt = document.createElement("option");
+                                    opt.value = i.key;
+                                    opt.textContent = i.key + (i.label ? " (" + i.label + ")" : "");
+                                    keyEl.appendChild(opt);
+                                }
+                            });
+                            vicFillOutboundForm(keyEl.value);
+                        }
                         var tb = document.getElementById("obTable");
                         if (!tb) return;
                         tb.innerHTML = window._outboundIdentities.map(function (i) {
