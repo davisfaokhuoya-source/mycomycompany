@@ -1444,7 +1444,7 @@
             return false;
         }
 
-        function handleDashboardCourseClick(cid,ct){var en=window._myEnrolledIds&&window._myEnrolledIds.has(String(cid||""));if(en){if(typeof startTest==="function"){startTest(cid,ct||"Course Assessment");return;}showSection("materialsSection");return;}registerForTrainingCourse(cid,ct);}
+        function handleDashboardCourseClick(cid,ct){if(window._myCertifiedIds&&window._myCertifiedIds.has(String(cid||""))){if(typeof switchTab==="function")switchTab(2);return;}var en=window._myEnrolledIds&&window._myEnrolledIds.has(String(cid||""));if(en){if(typeof startTest==="function"){startTest(cid,ct||"Course Assessment");return;}showSection("materialsSection");return;}registerForTrainingCourse(cid,ct);}
         function showRegisterFromLogin() {
             try { if (loginModal) loginModal.hide(); } catch (_) { }
             showEnrolModal();
@@ -2516,7 +2516,7 @@
                 }
 
                 allCourses = result.courses;
-                window._myEnrolledIds=new Set(((result.enrollments||[]).filter(function(e){return e&&(e.paid||e.status==="active"||e.amount===0);}).map(function(e){return String(e.courseId||"");})));renderCourses(allCourses);
+                window._myEnrolledIds=new Set(((result.enrollments||[]).filter(function(e){return e&&(e.paid||e.status==="active"||e.amount===0);}).map(function(e){return String(e.courseId||"");})));window._myCertifiedIds=new Set(((result.certificates||[]).filter(function(c){return c&&String(c.status||"").toLowerCase()!=="revoked";}).map(function(c){return String(c.courseId||"");})));renderCourses(allCourses);
 
             } catch (error) {
                 console.error("loadCourses error:", error);
@@ -2577,7 +2577,7 @@
                             ? `<button type="button" class="btn btn-secondary w-100 mb-2" disabled>${course.locked ? 'Locked' : 'Registration closed'}</button>`
                             : `<button onclick="event.preventDefault();handleDashboardCourseClick('${course.courseId}', '${course.courseName.replace(/'/g, "\'")}')" 
                                      class="btn btn-brand w-100 mb-2">
-                                ${course.isFree || Number(course.amount) === 0 ? '🚀 Start Free Assessment' : ((window._myEnrolledIds && window._myEnrolledIds.has(String(course.courseId || ""))) ? 'Open Course & Assessment' : 'Register now')} 
+                                ${course.isFree || Number(course.amount) === 0 ? '🚀 Start Free Assessment' : ((window._myCertifiedIds && window._myCertifiedIds.has(String(course.courseId || ""))) ? '🏅 View Certificate' : ((window._myEnrolledIds && window._myEnrolledIds.has(String(course.courseId || ""))) ? 'Open Course & Assessment' : 'Register now'))}
                              </button>`)}
                     }
                         
