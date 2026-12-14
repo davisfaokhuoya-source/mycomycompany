@@ -1086,8 +1086,11 @@
                             </div>
                             <div class="mb-3">
                                 <label class="form-label small fw-bold text-muted">Phone (WhatsApp preferred)</label>
-                                <input type="tel" id="academy-phone" class="form-control" autocomplete="tel"
-                                    placeholder="+234…">
+                                <input type="tel" id="academy-phone" class="form-control" autocomplete="tel" placeholder="+234...">
+                            </div>
+                            <div class="mb-3" id="academy-password-wrap">
+                                <label class="form-label small fw-bold text-muted">Create Password (for student login)</label>
+                                <input type="password" id="academy-password" class="form-control" autocomplete="new-password" minlength="6" placeholder="Min 6 characters">
                             </div>
                         </div><!-- /academy-enrol-identity -->
                         <button type="submit" class="btn btn-brand w-100 py-3" id="academy-pay-btn">Pay to activate
@@ -1468,6 +1471,7 @@
             var fullName = (document.getElementById("academy-name") || {}).value || "";
             var email = (document.getElementById("academy-email") || {}).value || "";
             var phone = (document.getElementById("academy-phone") || {}).value || "";
+            var password = (document.getElementById("academy-password") || {}).value || "";
 
             // Logged-in student: never require re-entry of identity
             if (isStudentLoggedIn()) {
@@ -1488,6 +1492,10 @@
                 }
                 if (!email || email.indexOf("@") < 0) {
                     setMsg("A valid email is required.", true);
+                    return false;
+                }
+                if (!password || String(password).trim().length < 6) {
+                    setMsg("Please create a password (at least 6 characters) so you can log in.", true);
                     return false;
                 }
             } else if (!email || email.indexOf("@") < 0) {
@@ -1515,11 +1523,43 @@
 
                 // Free course — activated immediately
                 if (result.free || result.amount === 0) {
-                    setMsg(result.message || "Enrolled. Check your email for next steps.", false);
-                    try {
-                        var mFree = _getModal("enrolModal");
-                        if (mFree && mFree.hide) setTimeout(function () { mFree.hide(); }, 2000);
-                    } catch (_) { }
+                    var cleanEmail = String(email).trim().toLowerCase();
+                    var cleanPass = String(password).trim();
+                    if (!isStudentLoggedIn() && cleanPass) {
+                        try {
+                            var regRes = await callAPI("registerUser", {
+                                fullName: String(fullName).trim(),
+                                email: cleanEmail,
+                                phone: String(phone || "").trim(),
+                                state: "Nigeria",
+                                password: cleanPass
+                            });
+                            if (regRes && regRes.status === "exists_not_verified") {
+                                userEmailForVerification = cleanEmail;
+                                setMsg("Free course activated! Enter the verification code sent to " + cleanEmail + " to finish setting up login.", false);
+                                setTimeout(function () {
+                                    try { var m1 = _getModal("enrolModal"); if (m1) m1.hide(); } catch (_) {}
+                                    if (typeof showSection === "function") showSection("verificationSection");
+                                }, 1200);
+                                return false;
+                            }
+                        } catch (regErr) {
+                            console.warn("registerUser after free enrol:", regErr);
+                        }
+                    }
+                    setMsg(result.message || "Free course activated! Opening login...", false);
+                    setTimeout(function () {
+                        try {
+                            var mFree = _getModal("enrolModal");
+                            if (mFree) mFree.hide();
+                            var loginEmailEl = document.getElementById("login-email");
+                            var loginPassEl = document.getElementById("login-password");
+                            if (loginEmailEl) loginEmailEl.value = cleanEmail;
+                            if (loginPassEl && cleanPass) loginPassEl.value = cleanPass;
+                            var lm = _getModal("loginModal");
+                            if (lm) lm.show();
+                        } catch (_) {}
+                    }, 900);
                     return false;
                 }
 
