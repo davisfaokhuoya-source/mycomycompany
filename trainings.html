@@ -2627,7 +2627,7 @@
                 <div class="academic-card p-4 h-100 d-flex flex-column">
                     <h5 class="fw-bold mb-3">${course.courseName}</h5>
                     
-                    <p class="small text-muted flex-grow-1" id="desc-${course.courseId}" 
+                    <p class="small text-muted flex-grow-1" id="desc-${course.courseId}" style="min-height:4.4em;display:block" 
                        data-full="${fullDesc.replace(/"/g, '&quot;')}" 
                        data-short="${shortDesc.replace(/"/g, '&quot;')}" 
                        data-expanded="false">
@@ -2756,35 +2756,17 @@
 
         // ==================== TOGGLE DESCRIPTION (FIXED) ====================
         function toggleDescription(courseId) {
-            const el = document.getElementById(`desc-${courseId}`);
-            if (!el) return;
-
-            const isExpanded = el.getAttribute('data-expanded') === 'true';
-            const fullDesc = el.getAttribute('data-full');
-            const shortDesc = el.getAttribute('data-short');
-
-            if (isExpanded) {
-                // Collapse
-                el.innerHTML = `
-            ${shortDesc}
-            <span onclick="toggleDescription('${courseId}')" 
-                  class="text-brand fw-bold ms-1" style="cursor:pointer;">...</span>
-        `;
-                el.setAttribute('data-expanded', 'false');
-            } else {
-                // Expand
-                el.innerHTML = `
-            ${fullDesc}
-            <span onclick="toggleDescription('${courseId}')" 
-                  class="text-brand fw-bold ms-1" style="cursor:pointer; font-size:0.95em;"> (less)</span>
-        `;
-                el.setAttribute('data-expanded', 'true');
-            }
-        }
-
-
-
-        async function applyForCourse(courseId, courseName) {
+  const el = document.getElementById("desc-" + courseId);
+  const fullDesc = (el && el.getAttribute("data-full")) || "";
+  const list = (typeof allCourses !== "undefined" && Array.isArray(allCourses)) ? allCourses : [];
+  const c = list.find(function(x) { return String(x.courseId || "") === String(courseId); }) || {};
+  document.getElementById("cdpTitle").textContent = c.courseName || "Course Details";
+  document.getElementById("cdpDesc").textContent = fullDesc || c.description || "No description available.";
+  document.getElementById("cdpMeta").textContent = "Mode: " + (c.mode || "Self-paced") + " • Pass Mark: " + Number(c.passMark || 70) + "% • Fee: " + (Number(c.amount || 0) === 0 ? "FREE" : ("₦" + Number(c.amount).toLocaleString()));
+  const ov = document.getElementById("courseDetailOverlay");
+  if (ov) ov.style.display = "flex";
+}
+function applyForCourse(courseId, courseName) {
             registerForTrainingCourse(courseId, courseName);
         }
 
@@ -3451,7 +3433,7 @@ function switchTab(n) {
                     ? "Start anytime (self-paced)"
                     : academyFmtWhen(c.startAt);
                 const descFull = String(c.description || c.publicDescription || "Professional training programme.");
-                const descShort = descFull.length > 110 ? (descFull.slice(0, 82) + "…") : descFull;
+                const descShort = descFull.length > 110 ? (descFull.slice(0, 78) + "…") : descFull;
                 const idSafe = academyEscAttr(c.courseId);
                 const canReg = !full && !locked && !regClosed;
                 const priceHtml = (function () {
