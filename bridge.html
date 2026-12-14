@@ -10425,12 +10425,6 @@
             if (res.success) { event.target.reset(); initializeModule_career_messages(); }
         }
 
-                async function deleteAssessmentStudentEntry(submissionId, email) {
-            if (!confirm("Delete this student / enrollment entry (" + (submissionId || email) + ")?")) return;
-            const res = await executeSecureBridgeCall("assessment", "delete-assessment-student", { submissionId, email }, { silent: true });
-            showToast(res && res.success ? "Student entry deleted." : ((res && res.message) || "Delete failed."), res && res.success ? "success" : "error");
-            if (res && res.success) initializeModule_assess_submissions();
-        }
         async function deleteAssessmentStudentEntry(submissionId,email){if(!confirm("Delete entry "+(submissionId||email)+"?"))return;const res=await executeSecureBridgeCall("assessment","delete-assessment-student",{submissionId,email},{silent:true});showToast(res&&res.success?"Deleted.":((res&&res.message)||"Delete failed."),res&&res.success?"success":"error");if(res&&res.success)initializeModule_assess_submissions();}
         async function initializeModule_assess_submissions() {
             const tbodyId = "assessmentSubmissionsTableBody";
@@ -10445,39 +10439,7 @@
                 return;
             }
 
-            tbody.innerHTML = res.data.map(s=>{const info=s.studentInfo||{};const tip=["Name: "+(info.fullName||s.fullName||"—"),"Email: "+(info.email||s.userEmail||"—"),"Phone: "+(info.phone||s.phone||"N/A"),"State: "+(info.state||s.state||"Nigeria"),"Track: "+(info.track||s.assessmentId||"—"),"Mode: "+(info.mode||s.mode||"Online"),"Paid: ₦"+Number(info.amountPaid||s.amount||0).toLocaleString(),"Date: "+(info.date?String(info.date).slice(0,10):"—"),"Status: "+(info.status||s.status||"—")].join("\n");const g=(s.percentageGrade==null||s.percentageGrade==="")?"—":(parseFloat(s.percentageGrade).toFixed(1)+"%");const r=(s.percentageGrade==null||s.percentageGrade==="")?"—":parseFloat(s.rawScore||0).toFixed(1);const id=escapeHtml(s.submissionId||"");const em=escapeHtml(s.userEmail||"");return `<tr><td class="p-3 text-slate-500 font-mono">${id||"—"}</td><td class="p-3 text-slate-300 font-mono"><div class="inline-flex items-center gap-1.5 relative group"><span>${em||"—"}</span><span title="${escapeHtml(tip)}" class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-800 border border-slate-600 text-[10px] text-amber-400 cursor-help">i</span><div class="hidden group-hover:block fixed z-50 w-72 p-3 rounded-lg bg-slate-900 border border-slate-700 shadow-2xl text-[11px] font-sans text-slate-200 whitespace-pre-line pointer-events-none" style="margin-top:110px">${escapeHtml(tip)}</div></div></td><td class="p-3 text-slate-300">${escapeHtml(s.assessmentId||"—")}</td><td class="p-3 font-mono text-right font-bold text-slate-200">${r}</td><td class="p-3 font-mono text-right font-bold text-slate-200">${g}</td><td class="p-3 text-center">${badge(s.status||"Completed")}</td><td class="p-3 text-center"><div class="inline-flex items-center gap-1.5"><button onclick="openEditModal('${id}',${JSON.stringify(s).replace(/"/g,"&quot;")},'assessment-students')" style="font-size:11px;padding:3px 6px;border:1px solid #534ab7;background:transparent;color:#8b83e6;border-radius:4px;cursor:pointer;">Edit</button><button onclick="deleteAssessmentStudentEntry('${id}','${em}')" style="font-size:11px;padding:3px 6px;border:1px solid #dc2626;background:transparent;color:#f87171;border-radius:4px;cursor:pointer;">Delete</button></div></td></tr>`}).join("\n");
-      const gradeCell = (s.percentageGrade == null || s.percentageGrade === "") ? "—" : (parseFloat(s.percentageGrade).toFixed(1) + "%");
-      const rawCell = (s.percentageGrade == null || s.percentageGrade === "") ? "—" : parseFloat(s.rawScore || 0).toFixed(1);
-      const subId = escapeHtml(s.submissionId || s.SubmissionID || "");
-      const em = escapeHtml(s.userEmail || s.StudentEmail || "");
-      return `
-    <tr>
-      <td class="p-3 text-slate-500 font-mono">${subId || "—"}</td>
-      <td class="p-3 text-slate-300 font-mono">
-        <div class="inline-flex items-center gap-1.5 relative group">
-          <span>${em || "—"}</span>
-          <span title="${escapeHtml(tip)}" class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-800 border border-slate-600 text-[10px] text-amber-400 cursor-help select-none">i</span>
-          <div class="hidden group-hover:block fixed z-50 w-72 p-3 rounded-lg bg-slate-900 border border-slate-700 shadow-2xl text-[11px] font-sans text-slate-200 whitespace-pre-line pointer-events-none" style="margin-top:110px">${escapeHtml(tip)}</div>
-        </div>
-      </td>
-      <td class="p-3 text-slate-300">${escapeHtml(s.assessmentId || s.AssessmentID || s.trackId || "—")}</td>
-      <td class="p-3 font-mono text-right font-bold text-slate-200">${rawCell}</td>
-      <td class="p-3 font-mono text-right font-bold text-slate-200">${gradeCell}</td>
-      <td class="p-3 text-center">${badge(s.status || s.Status || "Completed")}</td>
-      <td class="p-3 text-center">
-        <div class="inline-flex items-center gap-1.5">
-          <button onclick="openEditModal('${subId}', ${JSON.stringify(s).replace(/"/g, "&quot;")}, 'assessment-students')"
-            style="font-size:11px;padding:3px 6px;border:1px solid #534ab7;background:transparent;color:#8b83e6;border-radius:4px;cursor:pointer;">
-            Edit
-          </button>
-          <button onclick="deleteAssessmentStudentEntry('${subId}', '${em}')"
-            style="font-size:11px;padding:3px 6px;border:1px solid #dc2626;background:transparent;color:#f87171;border-radius:4px;cursor:pointer;">
-            Delete
-          </button>
-        </div>
-      </td>
-    </tr>`;
-    `).join("");
+            window._assessRowCache=res.data;tbody.innerHTML=res.data.map((s,idx)=>{const info=s.studentInfo||{};const tip=["Name: "+(info.fullName||s.fullName||"—"),"Email: "+(info.email||s.userEmail||"—"),"Phone: "+(info.phone||s.phone||"N/A"),"State: "+(info.state||s.state||"Nigeria"),"Track: "+(info.track||s.assessmentId||"—"),"Mode: "+(info.mode||s.mode||"Online"),"Paid: ₦"+Number(info.amountPaid||s.amount||0).toLocaleString(),"Date: "+(info.date?String(info.date).slice(0,10):"—"),"Status: "+(info.status||s.status||"—")].join("\n");const g=(s.percentageGrade==null||s.percentageGrade==="")?"—":(parseFloat(s.percentageGrade).toFixed(1)+"%");const r=(s.percentageGrade==null||s.percentageGrade==="")?"—":parseFloat(s.rawScore||0).toFixed(1);const id=escapeHtml(s.submissionId||"");const em=escapeHtml(s.userEmail||"");return `<tr><td class="p-3 text-slate-500 font-mono">${id||"—"}</td><td class="p-3 text-slate-300 font-mono"><div class="inline-flex items-center gap-1.5 relative group"><span>${em||"—"}</span><span title="${escapeHtml(tip)}" class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-800 border border-slate-600 text-[10px] text-amber-400 cursor-help">i</span><div class="hidden group-hover:block fixed z-50 w-72 p-3 rounded-lg bg-slate-900 border border-slate-700 shadow-2xl text-[11px] font-sans text-slate-200 whitespace-pre-line pointer-events-none" style="margin-top:110px">${escapeHtml(tip)}</div></div></td><td class="p-3 text-slate-300">${escapeHtml(s.assessmentId||"—")}</td><td class="p-3 font-mono text-right font-bold text-slate-200">${r}</td><td class="p-3 font-mono text-right font-bold text-slate-200">${g}</td><td class="p-3 text-center">${badge(s.status||"Completed")}</td><td class="p-3 text-center"><div class="inline-flex items-center gap-1.5"><button onclick="openEditModal('${id}',window._assessRowCache[${idx}],'assessment-students')" style="font-size:11px;padding:3px 6px;border:1px solid #534ab7;background:transparent;color:#8b83e6;border-radius:4px;cursor:pointer;">Edit</button><button onclick="deleteAssessmentStudentEntry('${id}','${em}')" style="font-size:11px;padding:3px 6px;border:1px solid #dc2626;background:transparent;color:#f87171;border-radius:4px;cursor:pointer;">Delete</button></div></td></tr>`;}).join("");");
         }
 
         async function loadCertificateData() {
