@@ -1921,24 +1921,25 @@
 
         // ==================== DASHBOARD & TABS ====================
         async function checkAuthAndLoadDashboard() {
-            try {
-                const result = await callAPI('getDashboard', { token: currentToken });
-                if (result && (result.success || result.user)) { if (!result.user) { try { result.user = JSON.parse(localStorage.getItem("authUser") || "null"); } catch (_) {} }
-                    currentUser = result.user;
-                    try {
-                        applyLoggedInShell((currentUser && (currentUser.email || currentUser.Email)) || "");
-                    } catch (_) { }
-                    loadDashboard();
-                    try { if (typeof loadCourses === "function") loadCourses(); } catch (_) { }
-                } else {
-                    localStorage.removeItem("authToken");
-                    currentToken = null;
-                    try { applyLoggedOutShell(); } catch (_) { }
-                }
-            } catch (e) {
-                localStorage.removeItem("authToken");
-                currentToken = null;
+            var savedUser = null;
+            try { savedUser = JSON.parse(localStorage.getItem("authUser") || "null"); } catch (_) {}
+            if (savedUser && savedUser.email) {
+                currentUser = savedUser;
+                try { applyLoggedInShell(savedUser.email); } catch (_) {}
+                loadDashboard();
             }
+            try {
+                const result = await callAPI("getDashboard", { token: currentToken, email: (savedUser && savedUser.email) || "" });
+                if (result && (result.success || result.user)) {
+                    if (result.user && result.user.email) {
+                        currentUser = result.user;
+                        try { localStorage.setItem("authUser", JSON.stringify(currentUser)); } catch (_) {}
+                    }
+                    try { applyLoggedInShell((currentUser && (currentUser.email || currentUser.Email)) || ""); } catch (_) {}
+                    if (!savedUser) loadDashboard();
+                    try { if (typeof loadCourses === "function") loadCourses(); } catch (_) {}
+                }
+            } catch (_) {}
         }
 
         async function loadDashboard() {
