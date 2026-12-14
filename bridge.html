@@ -18711,6 +18711,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                     class="text-[10px] px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded text-slate-200">Upload &amp; attach (max 5)</button>
                 <button type="button" onclick="pickSocialPostImageAdmin('${escapeHtml(p.PostID)}','${escapeHtml(p.Platform || '')}')"
                     class="text-[10px] px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded text-slate-200">Choose existing</button>
+                <button type="button" id="socAiImgBtn-${escapeHtml(p.PostID)}" onclick="generateSocialPostAiImageAdmin('${escapeHtml(p.PostID)}','${escapeHtml(p.Platform || '')}')" class="text-[10px] px-2.5 py-1 bg-amber-600/90 hover:bg-amber-500 rounded text-white font-semibold">✨ Generate AI Image (PAYG)</button>
             </div>
             <div class="flex flex-wrap gap-2 justify-between items-center mt-3 pt-2 border-t border-slate-800">
                 <label class="flex items-center gap-1.5 text-[10px] text-slate-400 cursor-pointer">
@@ -18743,6 +18744,18 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
             });
         }
 
+        async function generateSocialPostAiImageAdmin(postId, platform) {
+            const clientId = getSocialClientId();
+            if (!clientId) { showToast("Select a client first.", "error"); return; }
+            const btn = document.getElementById("socAiImgBtn-" + postId);
+            setBtnBusy(btn, true, { busyLabel: "Generating AI image…" });
+            const prompt = (document.getElementById("socVisual-" + postId) || {}).value || (document.getElementById("socCaption-" + postId) || {}).value || "";
+            const adminOverride = !!(document.getElementById("socialAdminOverrideQuota") || {}).checked;
+            const res = await executeSecureBridgeCall("agent", "agent-generate-and-attach-social-image", { clientId, postId, platform, prompt, adminOverride }, { silent: true });
+            setBtnBusy(btn, false);
+            showToast(res && res.success ? "AI image generated & attached (PAYG metered)." : ((res && res.message) || "AI image generation failed."), res && res.success ? "success" : "error");
+            if (res && res.success) fetchAdminSocialCalendar(clientId);
+        }
         async function uploadSocialPostImageAdmin(postId, platform) {
             const clientId = getSocialClientId();
             if (!clientId) { showToast('Select a client first.', 'error'); return; }
