@@ -1313,6 +1313,7 @@
         // Use this single constant to manage your URL
         const API_BASE_URL = "https://app.thevictorias.com.ng";
 
+        try{var _u=new URLSearchParams(location.search);var _r=(_u.get("ref")||"").trim().toUpperCase();if(_r)localStorage.setItem("vic_ref",_r);var _c=(_u.get("cert")||"").trim().toUpperCase();if(_c)setTimeout(function(){if(typeof showVerifyCertificateModal==="function")showVerifyCertificateModal();var i=document.getElementById("certCodeInput")||document.getElementById("verify-cert-code")||document.querySelector("#verifyCertModal input");if(i){i.value=_c;if(typeof verifyCertificateSubmit==="function")verifyCertificateSubmit();}},600);}catch(_){}
         let currentToken = localStorage.getItem("authToken") || null;
         let currentUser = null;
         let currentTest = null;
@@ -1529,7 +1530,7 @@
                     fullName: String(fullName).trim(),
                     phone: String(phone || "").trim(),
                     courseId: courseId,
-                    courseName: String(courseName || "").trim()
+                    courseName: String(courseName || "").trim(), referralCode: localStorage.getItem("vic_ref") || ""
                 });
 
                 if (!result || result.success === false) {
@@ -1954,7 +1955,7 @@
                 loadCertificates(),
                 loadProgressChart(),     // ← Make sure this is here
                 loadUnreadCount(),
-                loadUserStats()
+                loadUserStats(), loadMyReferrals()
             ]);
 
             const currentTotal = await loadUnreadCount();
@@ -2420,6 +2421,8 @@
             });
         }
 
+        function openPrintableCertificate(code,cn,sn,sc,is){var w=window.open("","_blank","width=900,height=650");if(!w){alert("Certificate: "+code);return;}w.document.write("<!doctype html><html><head><title>"+code+"</title><style>body{font-family:Georgia,serif;background:#f8fafc;padding:32px;text-align:center}.b{max-width:780px;margin:auto;background:#fff;border:8px double #E07410;padding:48px;border-radius:12px}.n{font-size:30px;font-weight:bold;color:#E07410;margin:18px 0}.c{font-size:22px;font-weight:bold;margin:12px 0}@media print{button{display:none}}</style></head><body><div class=\"b\"><div>THE VICTORIAS ACADEMY</div><h1>Certificate of Completion</h1><p>This certifies that</p><div class=\"n\">"+sn+"</div><p>has completed</p><div class=\"c\">"+cn+"</div><p>Score: <strong>"+sc+"%</strong></p><p style=\"font-family:monospace\">ID: <strong>"+code+"</strong> • Issued: "+is+"<br>Verify: https://thevictorias.com.ng"+code+"</p><button onclick=\"window.print()\" style=\"padding:10px 24px;background:#E07410;color:#fff;border:none;border-radius:6px;cursor:pointer\">Print / Save PDF</button></div></body></html>");w.document.close();}
+        async function loadMyReferrals(){var box=document.getElementById("referral-panel-box");if(!box)return;var email=(currentUser&&(currentUser.email||currentUser.Email))||"";var r=await callAPI("getMyReferrals",{token:currentToken,email:email});if(!r||!r.success)return;box.innerHTML="<div class=\"d-flex flex-wrap justify-content-between align-items-center gap-2\"><div><strong>Refer &amp; Earn:</strong> Share your link to invite peers.<br><code class=\"small\">"+(r.referralLink||"")+"</code></div><div class=\"d-flex align-items-center gap-2\"><span class=\"badge bg-light text-dark\">Referrals: "+(r.count||0)+"</span><button type=\"button\" class=\"btn btn-sm btn-brand\" onclick=\"navigator.clipboard&&navigator.clipboard.writeText('"+(r.referralLink||"")+"');this.textContent='Copied!'\">Copy Link</button></div></div>";}
         function logout() {
             localStorage.removeItem("authToken"); localStorage.removeItem("authUser");
             location.reload();
@@ -2457,33 +2460,7 @@
                 }
 
                 let html = '';
-                result.certificates.forEach(cert => {
-                    // In loadCertificates(), for each cert:
-                    if (cert.verificationLink && cert.verificationLink.includes("drive.google.com")) {
-                        html += `<div class="col-md-6 col-lg-4">
-                    <div class="academic-card p-4 text-center">
-                        <h4 class="text-brand mb-3">🏆</h4>
-                        <h6 class="fw-bold">${cert.courseName}</h6>
-                        <p class="fw-bold text-success">${cert.score}%</p>  <small class="text-muted d-block mb-3">
-                            Issued: ${new Date(cert.issueDate).toLocaleDateString('en-GB')}
-                        </small>
-        <a href="${cert.verificationLink}"target="_blank" 
-                           class="btn btn-brand btn-sm w-100">
-                            <i class="fa-solid fa-download me-2"></i> Download Certificate
-                        </a></div>
-                </div>`;
-                    } else {
-                        // Still pending
-                        html += `  <div class="col-md-6 col-lg-4">
-                    <div class="academic-card p-4 text-center">
-                        <h4 class="text-brand mb-3">🥈</h4>
-                        <h6 class="fw-bold">${cert.courseName}</h6>
-                        <p class="fw-bold text-success">${cert.score}%</p>
-                        <span class="text-muted small">Pending Admin Approval</span> </div>
-                </div>`;
-                    }
-                });
-
+                result.certificates.forEach(cert=>{const code=cert.certCode||cert.code||"CERT";const pct=cert.score??cert.percentage??cert.scorePercent??100;const issued=cert.issueDate?new Date(cert.issueDate).toLocaleDateString("en-GB"):"Issued";const exp=cert.expiresAt&&new Date(cert.expiresAt).getTime()<=Date.now();const okCert=!exp&&String(cert.status||"issued").toLowerCase()!=="pending";html+=`<div class="col-md-6 col-lg-4"><div class="academic-card p-4 text-center"><h4 class="text-brand mb-2">${exp?"⚠️":"🏆"}</h4><h6 class="fw-bold mb-1">${cert.courseName||cert.courseId}</h6><div class="small font-monospace text-muted mb-1">${code}</div><p class="fw-bold text-success mb-1">${pct}%</p><small class="text-muted d-block mb-3">Issued: ${issued}${exp?" • <span class=\"text-danger fw-bold\">Expired</span>":""}</small>${okCert?`<button type="button" onclick="openPrintableCertificate(${JSON.stringify(code)},${JSON.stringify(cert.courseName||"")},${JSON.stringify(cert.studentName||(currentUser&&currentUser.fullName)||"Student")},${JSON.stringify(String(pct))},${JSON.stringify(issued)})" class="btn btn-brand btn-sm w-100"><i class="fa-solid fa-print me-2"></i>View / Print Certificate</button>`:`<span class="badge bg-warning text-dark">Pending Admin Approval</span>`}</div></div>`;});
                 container.innerHTML = html;
 
             } catch (e) {
