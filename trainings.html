@@ -1444,6 +1444,7 @@
             return false;
         }
 
+        function handleDashboardCourseClick(cid,ct){var en=window._myEnrolledIds&&window._myEnrolledIds.has(String(cid||""));if(en){if(typeof openTrainingMaterialsModal==="function"){openTrainingMaterialsModal(cid);return;}if(typeof openCourseMaterials==="function"){openCourseMaterials(cid);return;}showSection("materialsSection");return;}registerForTrainingCourse(cid,ct);}
         function showRegisterFromLogin() {
             try { if (loginModal) loginModal.hide(); } catch (_) { }
             showEnrolModal();
@@ -2507,7 +2508,7 @@
         </div>`;
 
             try {
-                const result = await callAPI('getCourses', { token: currentToken });
+                const _prof=(typeof getSessionStudentProfile==="function")?getSessionStudentProfile():{};const _stuEmail=(_prof&&_prof.email)||(currentUser&&(currentUser.email||currentUser.Email))||"";const result = await callAPI('getCourses', { token: currentToken, email: _stuEmail });
 
                 if (!result.success || !result.courses) {
                     container.innerHTML = `<div class="alert alert-danger text-center">Failed to load courses.</div>`;
@@ -2515,7 +2516,7 @@
                 }
 
                 allCourses = result.courses;
-                renderCourses(allCourses);
+                window._myEnrolledIds=new Set(((result.enrollments||[]).filter(function(e){return e&&(e.paid||e.status==="active"||e.amount===0);}).map(function(e){return String(e.courseId||"");})));renderCourses(allCourses);
 
             } catch (error) {
                 console.error("loadCourses error:", error);
@@ -2574,9 +2575,9 @@
                              </button>`
                         : (course.registrationOpen === false || course.registrationPhase === 'closed' || course.locked
                             ? `<button type="button" class="btn btn-secondary w-100 mb-2" disabled>${course.locked ? 'Locked' : 'Registration closed'}</button>`
-                            : `<button onclick="event.preventDefault();registerForTrainingCourse('${course.courseId}', '${course.courseName.replace(/'/g, "\'")}')" 
+                            : `<button onclick="event.preventDefault();handleDashboardCourseClick('${course.courseId}', '${course.courseName.replace(/'/g, "\'")}')" 
                                      class="btn btn-brand w-100 mb-2">
-                                ${course.isFree || Number(course.amount) === 0 ? '🚀 Start Free Assessment' : 'Register now'}
+                                ${course.isFree || Number(course.amount) === 0 ? '🚀 Start Free Assessment' : ((window._myEnrolledIds && window._myEnrolledIds.has(String(course.courseId || ""))) ? 'Open Course & Assessment' : 'Register now')} 
                              </button>`)}
                     }
                         
