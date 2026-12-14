@@ -1780,7 +1780,7 @@
                 if (result.success) {
                     localStorage.setItem("authToken", result.token);
                     currentToken = result.token;
-                    currentUser = result.user;
+                    currentUser = result.user; try{localStorage.setItem("authUser",JSON.stringify(currentUser||{}));}catch(_){}
                     try {
                         applyLoggedInShell((currentUser && (currentUser.email || currentUser.Email)) || email);
                         if (typeof loadCourses === "function") loadCourses();
@@ -1923,7 +1923,7 @@
         async function checkAuthAndLoadDashboard() {
             try {
                 const result = await callAPI('getDashboard', { token: currentToken });
-                if (result.success) {
+                if (result && (result.success || result.user)) { if (!result.user) { try { result.user = JSON.parse(localStorage.getItem("authUser") || "null"); } catch (_) {} }
                     currentUser = result.user;
                     try {
                         applyLoggedInShell((currentUser && (currentUser.email || currentUser.Email)) || "");
@@ -2421,7 +2421,7 @@
         }
 
         function logout() {
-            localStorage.removeItem("authToken");
+            localStorage.removeItem("authToken"); localStorage.removeItem("authUser");
             location.reload();
         }
         // ==================== TEST ENGINE CONTINUED ====================
