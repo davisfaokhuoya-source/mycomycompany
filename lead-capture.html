@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Get Your Details — The Victorias</title>
+  <link href="https://jsdelivr.net" rel="stylesheet" />
+  <style>body{background:#0f172a;color:#f8fafc;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.card-box{max-width:460px;width:100%;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:32px}.btn-brand{background:#E07410;border:none;color:#fff;font-weight:600}.btn-brand:hover{background:#c9650b;color:#fff}</style>
+</head>
+<body>
+  <div class="card-box shadow-lg">
+    <div class="text-uppercase small fw-bold mb-1" style="color:#E07410">The Victorias</div>
+    <h4 class="fw-bold mb-2">Where should we send your details?</h4>
+    <p class="text-secondary small mb-4" id="welcomeLine">Enter your email below to receive the full breakdown, pricing, and instant access link.</p>
+    <form id="capForm">
+      <div class="mb-3"><label class="form-label small">Full Name or Social Handle</label><input type="text" id="fName" class="form-control bg-dark text-white border-secondary" placeholder="@yourhandle or Full Name" /></div>
+      <div class="mb-3"><label class="form-label small">Email Address *</label><input type="email" id="fEmail" required class="form-control bg-dark text-white border-secondary" placeholder="you@company.com" /></div>
+      <div class="mb-3"><label class="form-label small">WhatsApp / Phone (Optional)</label><input type="tel" id="fPhone" class="form-control bg-dark text-white border-secondary" placeholder="+234..." /></div>
+      <button type="submit" id="subBtn" class="btn btn-brand w-100 py-2">Send Me the Details</button>
+    </form>
+    <div id="msgBox" class="mt-3 small"></div>
+  </div>
+  <script>
+    const usp = new URLSearchParams(location.search);
+    const handle = usp.get("handle") || "";
+    const clientId = usp.get("clientId") || "master";
+    const platform = usp.get("platform") || "social";
+    if (handle) {
+      document.getElementById("fName").value = handle;
+      document.getElementById("welcomeLine").textContent = "Hi " + handle + "! Enter your email below and we will send the details right over.";
+    }
+    document.getElementById("capForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("subBtn");
+      btn.disabled = true; btn.textContent = "Sending...";
+      const res = await fetch("https://thevictorias.com.ng", {
+        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ system: "agent", action: "captureSocialLeadEmail", data: { clientId, platform, handle, name: document.getElementById("fName").value.trim(), email: document.getElementById("fEmail").value.trim(), phone: document.getElementById("fPhone").value.trim() } })
+      }).then(r => r.json()).catch(() => ({ success: false }));
+      btn.disabled = false; btn.textContent = "Send Me the Details";
+      const box = document.getElementById("msgBox");
+      box.className = "mt-3 small alert " + (res && res.success ? "alert-success" : "alert-danger");
+      box.textContent = (res && res.message) || "Could not submit right now. Please try again.";
+    });
+  </script>
+</body>
+</html>
