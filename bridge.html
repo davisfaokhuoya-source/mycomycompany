@@ -10847,34 +10847,72 @@
   `).join("");
         }
 
+        window._qbState = { groups: [], selectedCourseId: null, page: 1, pageSize: 50 };
+        function renderQuestionBankView() {
+            const tbody = document.getElementById("questionsGridTableBody");
+            if (!tbody) return;
+            const st = window._qbState;
+            if (!st.groups || st.groups.length === 0) {
+                tbody.innerHTML = emptyRow("No valid questions found in database.", 6);
+                return;
+            }
+            if (!st.selectedCourseId) {
+                tbody.innerHTML = st.groups.map((g, idx) => `
+                    <tr onclick="openQuestionBankCourse('${escapeHtml(g.courseId)}')" class="hover:bg-slate-900/80 cursor-pointer transition-colors">
+                        <td class="p-3 font-mono text-slate-400">${idx + 1}</td>
+                        <td class="p-3 font-mono text-blue-400 font-bold">${escapeHtml(g.courseId)}</td>
+                        <td class="p-3 text-white font-semibold" colspan="2">${escapeHtml(g.courseName || g.courseId)}</td>
+                        <td class="p-3 text-center"><span class="px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-700 text-emerald-400 font-mono text-xs font-bold">${g.questions.length} Questions Set</span></td>
+                        <td class="p-3 text-center"><button type="button" onclick="event.stopPropagation();openQuestionBankCourse('${escapeHtml(g.courseId)}')" class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">Open Questions →</button></td>
+                    </tr>`).join("");
+                return;
+            }
+            const grp = st.groups.find((g) => String(g.courseId) === String(st.selectedCourseId));
+            if (!grp) { st.selectedCourseId = null; renderQuestionBankView(); return; }
+            const total = grp.questions.length;
+            const totalPages = Math.max(1, Math.ceil(total / st.pageSize));
+            if (st.page > totalPages) st.page = totalPages;
+            const start = (st.page - 1) * st.pageSize;
+            const slice = grp.questions.slice(start, start + st.pageSize);
+            window._qbPageSlice = slice;
+            const navRow = `<tr class="bg-slate-900/90 border-b border-slate-700"><td colspan="6" class="p-3"><div class="flex flex-wrap justify-between items-center gap-2"><div class="flex items-center gap-3"><button type="button" onclick="backToQuestionBankCourses()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-white border border-slate-700">← All Courses</button><span class="text-white font-bold text-xs">${escapeHtml(grp.courseName)} (${total} questions)</span></div><div class="flex items-center gap-2 text-xs font-mono"><button type="button" ${st.page <= 1 ? "disabled" : ""} onclick="changeQuestionBankPage(-1)" class="px-2.5 py-1 rounded bg-slate-800 disabled:opacity-40 text-white">Prev</button><span class="text-slate-300">Page ${st.page} of ${totalPages} (max 50/page)</span><button type="button" ${st.page >= totalPages ? "disabled" : ""} onclick="changeQuestionBankPage(1)" class="px-2.5 py-1 rounded bg-slate-800 disabled:opacity-40 text-white">Next</button></div></div></td></tr>`;
+            const qRows = slice.map((q, idx) => `
+                <tr>
+                    <td class="p-3 text-slate-500 font-mono">${escapeHtml(q.QuestionID || "—")}</td>
+                    <td class="p-3 text-blue-400 font-bold">${escapeHtml(q.CourseID || "—")}</td>
+                    <td class="p-3 text-slate-200" title="${escapeHtml(q.QuestionText || "")}">${escapeHtml((q.QuestionText || "").substring(0, 75))}</td>
+                    <td class="p-3 text-slate-400 font-mono text-xs">${escapeHtml(q.OptionA || "—")} | ${escapeHtml(q.OptionB || "—")} | ${escapeHtml(q.OptionC || "—")} | ${escapeHtml(q.OptionD || "—")}</td>
+                    <td class="p-3 text-center font-bold text-emerald-400">${escapeHtml(q.CorrectAnswer || "—")}</td>
+                    <td class="p-3 text-center"><button onclick="openEditModal('${escapeHtml(q.QuestionID)}', window._qbPageSlice[${idx}], 'assessment-questions')" style="font-size:11px;padding:4px 8px;border:1px solid #534ab7;background:transparent;color:#8b83e6;border-radius:4px;cursor:pointer;">Edit</button></td>
+                </tr>`).join("");
+            tbody.innerHTML = navRow + qRows;
+        }
+        function openQuestionBankCourse(courseId) { window._qbState.selectedCourseId = courseId; window._qbState.page = 1; renderQuestionBankView(); }
+        function backToQuestionBankCourses() { window._qbState.selectedCourseId = null; window._qbState.page = 1; renderQuestionBankView(); }
+        function changeQuestionBankPage(delta) { window._qbState.page = Math.max(1, window._qbState.page + delta); renderQuestionBankView(); }
         async function initializeModule_assessment_questions() {
             const tbodyId = "questionsGridTableBody";
             showTableSkeleton(tbodyId, 6);
-
             const res = await executeSecureBridgeCall("assessment", "assessment-questions", {});
-            const tbody = document.getElementById(tbodyId);
-            if (!tbody) return;
-
             if (!res.success || !res.data || res.data.length === 0) {
-                tbody.innerHTML = emptyRow("No questions found.", 6);
+                const tbody = document.getElementById(tbodyId);
+                if (tbody) tbody.innerHTML = emptyRow("No questions found.", 6);
                 return;
             }
-
-            tbody.innerHTML = res.data.map(q => `
-    <tr>
-      <td class="p-3 text-slate-500 font-mono">${escapeHtml(q.QuestionID || q["Question ID"] || "—")}</td>
-      <td class="p-3 text-blue-400 font-bold">${escapeHtml(q.CourseID || q["Track ID"] || "—")}</td>
-      <td class="p-3 text-slate-300" title="${escapeHtml(q.QuestionText || q.Question || "")}">${escapeHtml((q.QuestionText || q.Question || "").substring(0, 60))}</td>
-      <td class="p-3 text-slate-400 font-mono text-xs">${escapeHtml(q.OptionA || "A")} | ${escapeHtml(q.OptionB || "B")} | ${escapeHtml(q.OptionC || "C")} | ${escapeHtml(q.OptionD || "D")}</td>
-      <td class="p-3 text-center font-bold text-emerald-400">${escapeHtml(q.CorrectAnswer || q.Correct || "—")}</td>
-      <td class="p-3 text-center">
-        <button onclick="openEditModal('${escapeHtml(q.QuestionID || q["Question ID"])}', ${JSON.stringify(q).replace(/"/g, '&quot;')}, 'assessment-questions')"
-          style="font-size:11px;padding:4px 8px;border:1px solid #534ab7;background:transparent;color:#534ab7;border-radius:4px;cursor:pointer;">
-          Edit
-        </button>
-      </td>
-    </tr>
-  `).join("");
+            if (Array.isArray(res.groups) && res.groups.length) {
+                window._qbState.groups = res.groups;
+            } else {
+                const m = new Map();
+                res.data.forEach((q) => {
+                    const k = String(q.CourseID || q.courseId || "UNASSIGNED");
+                    if (!m.has(k)) m.set(k, { courseId: k, courseName: q.CourseName || k, questions: [] });
+                    m.get(k).questions.push(q);
+                });
+                window._qbState.groups = [...m.values()].sort((a, b) => String(a.courseName).localeCompare(String(b.courseName)));
+            }
+            window._qbState.selectedCourseId = null;
+            window._qbState.page = 1;
+            renderQuestionBankView();
         }
 
         async function initializeModule_assessment_applications() {
