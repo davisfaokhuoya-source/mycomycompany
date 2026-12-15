@@ -26433,21 +26433,47 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
 
 
 <script>
-async function vicLoadAdminEmails() {
-  const box = (document.getElementById("vicEmailBoxSel") || {}).value || "inbound";
+window._vicKnownInboundIds = window._vicKnownInboundIds || new Set();
+window._vicEmailInitialized = false;
+function vicNotifyNewEmail(msg) {
+  const box = document.createElement("div");
+  box.className = "fixed bottom-4 right-4 z-[9999] bg-slate-900 border border-amber-500 text-white px-4 py-3 rounded-xl shadow-2xl max-w-sm text-xs space-y-1 cursor-pointer";
+  box.innerHTML = "<div class=\"font-bold text-amber-400 flex items-center gap-1.5\"><i class=\"fa-solid fa-envelope\"></i> New Inbound Email</div><div class=\"font-semibold\">" + String(msg.subject || "(No subject)").replace(/</g, "&lt;") + "</div><div class=\"text-slate-400\">From: " + String(msg.from || "").replace(/</g, "&lt;") + "</div>";
+  box.onclick = () => { const nav = document.querySelector("[data-target-view=\"outbound-email\"]"); if (nav) nav.click(); box.remove(); };
+  document.body.appendChild(box);
+  setTimeout(() => { if (box.parentNode) box.remove(); }, 8000);
+}
+async function vicLoadAdminEmails(silent) {
+  const boxEl = document.getElementById("vicEmailBoxSel");
+  const box = (boxEl && boxEl.value) || "inbound";
   const purpose = (document.getElementById("vicEmailPurposeSel") || {}).value || "all";
   const listEl = document.getElementById("vicEmailDeskBox");
-  if (listEl) listEl.innerHTML = "<div class=\"text-xs text-slate-400\">Loading " + box + " emails...</div>";
+  if (!silent && listEl && !listEl.dataset.loaded) listEl.innerHTML = "<div class=\"text-xs text-slate-400\">Loading " + box + " emails...</div>";
   const mb = await executeSecureBridgeCall("agent", "admin-email-mailbox", {});
   if (mb && mb.success) {
     const ae = document.getElementById("vicMyAssignedEmail"); if (ae) ae.textContent = mb.assignedEmail || "";
     const sb = document.getElementById("vicEmailScopeBadge"); if (sb) sb.textContent = mb.isSuperAdmin ? "Super Admin: Full Visibility" : "Role & Support Scope";
     const sel = document.getElementById("vicComposeFrom");
-    if (sel && Array.isArray(mb.allowedSenders)) sel.innerHTML = mb.allowedSenders.map(a => "<option value=\"" + a + "\">From: " + a + "</option>").join("");
+    if (sel && Array.isArray(mb.allowedSenders) && (!sel.options.length || sel.dataset.loaded !== "1")) {
+      sel.innerHTML = mb.allowedSenders.map(a => "<option value=\"" + a + "\">From: " + a + "</option>").join("");
+      sel.dataset.loaded = "1";
+    }
   }
   const res = await executeSecureBridgeCall("agent", "admin-email-list", { box, purpose });
-  if (!res || !res.success) { if (listEl) listEl.innerHTML = "<div class=\"text-xs text-red-400\">" + ((res && res.message) || "Failed to load emails") + "</div>"; return; }
+  if (!res || !res.success) { if (!silent && listEl) listEl.innerHTML = "<div class=\"text-xs text-red-400\">" + ((res && res.message) || "Failed to load emails") + "</div>"; return; }
   const rows = res.emails || [];
+  if (box === "inbound") {
+    for (const r of rows) {
+      const k = String(r.emailId || r._id || "");
+      if (k && !window._vicKnownInboundIds.has(k)) {
+        window._vicKnownInboundIds.add(k);
+        if (window._vicEmailInitialized) vicNotifyNewEmail(r);
+      }
+    }
+    window._vicEmailInitialized = true;
+  }
+  if (!listEl) return;
+  listEl.dataset.loaded = "1";
   if (!rows.length) { listEl.innerHTML = "<div class=\"text-xs text-slate-500\">No " + box + " emails match this filter.</div>"; return; }
   listEl.innerHTML = rows.map(r => {
     const rid = String(r._id || r.emailId || "");
@@ -26458,25 +26484,24 @@ async function vicLoadAdminEmails() {
       ? ("<div class=\"flex flex-wrap gap-1.5 pt-1\">" + r.attachments.map(a => {
           const fn = String(a.filename || a.name || "Attachment").replace(/</g, "&lt;");
           const url = a.download_url || a.url || "";
-          return url
-            ? ("<a href=\"" + url + "\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25\"><i class=\"fa-solid fa-paperclip\"></i>" + fn + "</a>")
-            : ("<span class=\"inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300\"><i class=\"fa-solid fa-paperclip\"></i>" + fn + "</span>");
+          return url ? ("<a href=\"" + url + "\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25\"><i class=\"fa-solid fa-paperclip\"></i>" + fn + "</a>") : ("<span class=\"inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300\"><i class=\"fa-solid fa-paperclip\"></i>" + fn + "</span>");
         }).join("") + "</div>")
       : "";
     const expNote = box === "trash" && r.expiresAt ? ("<div class=\"text-[10px] text-amber-400/80\">Auto-purges on: " + String(r.expiresAt).slice(0, 10) + "</div>") : "";
-    return "<div class=\"border border-slate-800 rounded p-2.5 bg-slate-900/70 space-y-1\"><div class=\"flex justify-between items-center gap-2 text-[11px]\"><span class=\"text-amber-400 font-semibold uppercase\">" + (r.purpose || "general") + "</span><div class=\"flex items-center gap-2\"><span class=\"text-slate-500\">" + String(r.date || "").replace("T", " ").slice(0, 16) + "</span>" + actionBtn + "</div></div><div class=\"text-xs font-semibold text-white\">" + String(r.subject || "(No subject)").replace(/</g, "&lt;") + "</div><div class=\"text-[11px] text-slate-400\">From: " + String(r.from || r.fromEmail || "").replace(/</g, "&lt;") + " → To: " + String(r.to || "").replace(/</g, "&lt;") + "</div><div class=\"text-xs text-slate-300\">" + String(r.text || "").replace(/</g, "&lt;").slice(0, 220) + "</div>" + attHtml + expNote + "</div>";
+    const bodyPreview = String(r.text || "").trim() || "(Empty body)";
+    return "<div class=\"border border-slate-800 rounded p-2.5 bg-slate-900/70 space-y-1\"><div class=\"flex justify-between items-center gap-2 text-[11px]\"><span class=\"text-amber-400 font-semibold uppercase\">" + (r.purpose || "general") + "</span><div class=\"flex items-center gap-2\"><span class=\"text-slate-500\">" + String(r.date || "").replace("T", " ").slice(0, 16) + "</span>" + actionBtn + "</div></div><div class=\"text-xs font-semibold text-white\">" + String(r.subject || "(No subject)").replace(/</g, "&lt;") + "</div><div class=\"text-[11px] text-slate-400\">From: " + String(r.from || r.fromEmail || "").replace(/</g, "&lt;") + " → To: " + String(r.to || "").replace(/</g, "&lt;") + "</div><div class=\"text-xs text-slate-300 whitespace-pre-wrap\">" + bodyPreview.replace(/</g, "&lt;").slice(0, 400) + "</div>" + attHtml + expNote + "</div>";
   }).join("");
 }
 async function vicDeleteAdminEmail(id, box) {
   if (!confirm("Move this email to Trash? It will be retained for 30 days before permanent deletion.")) return;
   const res = await executeSecureBridgeCall("agent", "admin-email-delete", { id, box });
   if (!res || !res.success) return alert((res && res.message) || "Delete failed");
-  vicLoadAdminEmails();
+  vicLoadAdminEmails(true);
 }
 async function vicRestoreAdminEmail(id) {
   const res = await executeSecureBridgeCall("agent", "admin-email-restore", { id });
   if (!res || !res.success) return alert((res && res.message) || "Restore failed");
-  vicLoadAdminEmails();
+  vicLoadAdminEmails(true);
 }
 async function vicSendAdminDirectEmail() {
   const fromEmail = (document.getElementById("vicComposeFrom") || {}).value;
@@ -26485,17 +26510,28 @@ async function vicSendAdminDirectEmail() {
   const subject = (document.getElementById("vicComposeSubject") || {}).value.trim();
   const body = (document.getElementById("vicComposeBody") || {}).value.trim();
   if (!to || !subject || !body) return alert("Please enter recipient, subject, and message.");
-  const fInput = document.getElementById("vicComposeFiles"); const attachments = []; if (fInput && fInput.files && fInput.files.length) { for (const f of Array.from(fInput.files)) { const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result || "").split(",")[1] || ""); r.onerror = no; r.readAsDataURL(f); }); if (b64) attachments.push({ filename: f.name, content: b64 }); } }
+  const fInput = document.getElementById("vicComposeFiles"); const attachments = [];
+  if (fInput && fInput.files && fInput.files.length) {
+    for (const f of Array.from(fInput.files)) {
+      const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result || "").split(",")[1] || ""); r.onerror = no; r.readAsDataURL(f); });
+      if (b64) attachments.push({ filename: f.name, content: b64 });
+    }
+  }
   const res = await executeSecureBridgeCall("agent", "admin-email-send", { fromEmail, to, purpose, subject, body, attachments });
   if (!res || !res.success) return alert((res && res.message) || "Send failed");
-  document.getElementById("vicComposeTo").value = ""; document.getElementById("vicComposeSubject").value = ""; document.getElementById("vicComposeBody").value = ""; if (document.getElementById("vicComposeFiles")) document.getElementById("vicComposeFiles").value = ""; if (document.getElementById("vicComposeFileCount")) document.getElementById("vicComposeFileCount").textContent = "No files attached";
+  document.getElementById("vicComposeTo").value = ""; document.getElementById("vicComposeSubject").value = ""; document.getElementById("vicComposeBody").value = "";
+  if (fInput) fInput.value = "";
+  if (document.getElementById("vicComposeFileCount")) document.getElementById("vicComposeFileCount").textContent = "No files attached";
   alert("Email sent from " + res.fromEmail + "!");
   document.getElementById("vicEmailBoxSel").value = "outbound";
-  vicLoadAdminEmails();
+  vicLoadAdminEmails(true);
 }
-document.addEventListener("click", e => { if (e.target && e.target.closest("[data-target-view=\"outbound-email\"]")) setTimeout(vicLoadAdminEmails, 200); });
-document.addEventListener("click", e => { if (e.target && e.target.closest("button") && /Refresh/i.test(e.target.textContent)) setTimeout(vicLoadAdminEmails, 150); });
-const vEl = document.getElementById("view-outbound-email"); if (vEl) { new MutationObserver(() => { if (!vEl.classList.contains("hidden")) { const bs = document.getElementById("vicEmailBoxSel"); if (bs && !bs.dataset.init) { bs.value = "inbound"; bs.dataset.init = "1"; } vicLoadAdminEmails(); } }).observe(vEl, { attributes: true, attributeFilter: ["class"] }); if (!vEl.classList.contains("hidden")) vicLoadAdminEmails(); }
+document.addEventListener("click", e => {
+  if (e.target && e.target.closest("[data-target-view=\"outbound-email\"]")) setTimeout(() => vicLoadAdminEmails(false), 150);
+  if (e.target && e.target.closest("button") && /Refresh/i.test(e.target.textContent)) setTimeout(() => vicLoadAdminEmails(false), 150);
+});
+setTimeout(() => vicLoadAdminEmails(true), 1500);
+setInterval(() => vicLoadAdminEmails(true), 12000);
 </script>
 </body>
 </html>
