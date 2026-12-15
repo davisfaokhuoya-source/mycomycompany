@@ -6301,7 +6301,7 @@
                             </select>
                             <select id="vicEmailPurposeSel" onchange="vicLoadAdminEmails()" class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white">
                                 <option value="all">All Purposes</option>
-                                <option value="support">Support (All Admins)</option>
+                                <option value="support">Support (All Admins)</option><option value="management">Management (All Admins)</option><option value="executive">Executive / CEO (Super Only)</option>
                                 <option value="partners">Partners &amp; Career</option>
                                 <option value="client_crm">Client &amp; CRM</option>
                                 <option value="ops">Ops &amp; Compliance</option>
@@ -6333,6 +6333,27 @@
                             <textarea id="vicComposeBody" rows="3" placeholder="Type your message to send directly..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white"></textarea>
                             <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400"><label class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-amber-500 text-slate-300"><i class="fa-solid fa-paperclip text-amber-400"></i><span>Attach Files</span><input id="vicComposeFiles" type="file" multiple class="hidden" onchange="document.getElementById('vicComposeFileCount').textContent = this.files.length ? (this.files.length + ' file(s) selected') : 'No files attached'" /></label><span id="vicComposeFileCount">No files attached</span></div>
                             <button type="button" onclick="vicSendAdminDirectEmail()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-1.5 rounded text-xs"><i class="fa-solid fa-paper-plane mr-1"></i>Send Email</button>
+                        </div>
+                    </div>
+                    <div id="vicSuperMailRoutingPanel" class="hidden border-t border-slate-800 pt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
+                            <div class="text-xs font-semibold text-amber-400 uppercase">Super Admin: Add Inbound Mailbox Rule</div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <input id="vicRuleAddr" type="text" placeholder="e.g. tenders@thevictorias.com.ng" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white" />
+                                <select id="vicRuleScope" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white"><option value="all_admins">All Admins</option><option value="department">Specific Dept</option><option value="super_only">Super Admin Only</option></select>
+                                <input id="vicRuleDept" type="text" placeholder="Dept name" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white" />
+                            </div>
+                            <button type="button" onclick="vicSaveMailboxRule()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3 py-1 rounded text-xs">Save Inbound Rule</button>
+                            <div id="vicRulesList" class="text-[11px] text-slate-400 space-y-1"></div>
+                        </div>
+                        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
+                            <div class="text-xs font-semibold text-amber-400 uppercase">Super Admin: Assign Admin Department</div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <select id="vicStaffDeptEmail" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white"></select>
+                                <select id="vicStaffDeptVal" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white"><option value="general">General</option><option value="operations">Operations</option><option value="partners">Partners</option><option value="sales">Sales &amp; CRM</option><option value="finance">Finance</option></select>
+                                <button type="button" onclick="vicSaveAdminDept()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3 py-1 rounded text-xs">Assign Dept</button>
+                            </div>
+                            <div id="vicStaffDeptList" class="text-[11px] text-slate-400 space-y-1"></div>
                         </div>
                     </div>
                 </div>
@@ -26443,6 +26464,8 @@ function vicNotifyNewEmail(msg) {
   document.body.appendChild(box);
   setTimeout(() => { if (box.parentNode) box.remove(); }, 8000);
 }
+async function vicSaveMailboxRule() { const address = (document.getElementById("vicRuleAddr") || {}).value.trim(), scope = (document.getElementById("vicRuleScope") || {}).value, department = (document.getElementById("vicRuleDept") || {}).value.trim(); const res = await executeSecureBridgeCall("agent", "admin-email-rule-save", { address, scope, department }); if (!res || !res.success) return alert((res && res.message) || "Failed"); document.getElementById("vicRuleAddr").value = ""; vicLoadAdminEmails(true); }
+async function vicSaveAdminDept() { const email = (document.getElementById("vicStaffDeptEmail") || {}).value, department = (document.getElementById("vicStaffDeptVal") || {}).value; const res = await executeSecureBridgeCall("agent", "admin-admin-dept-save", { email, department }); if (!res || !res.success) return alert((res && res.message) || "Failed"); vicLoadAdminEmails(true); }
 async function vicLoadAdminEmails(silent) {
   const boxEl = document.getElementById("vicEmailBoxSel");
   const box = (boxEl && boxEl.value) || "inbound";
@@ -26452,7 +26475,7 @@ async function vicLoadAdminEmails(silent) {
   const mb = await executeSecureBridgeCall("agent", "admin-email-mailbox", {});
   if (mb && mb.success) {
     const ae = document.getElementById("vicMyAssignedEmail"); if (ae) ae.textContent = mb.assignedEmail || "";
-    const sb = document.getElementById("vicEmailScopeBadge"); if (sb) sb.textContent = mb.isSuperAdmin ? "Super Admin: Full Visibility" : "Role & Support Scope";
+    const sb = document.getElementById("vicEmailScopeBadge"); if (sb) sb.textContent = mb.isSuperAdmin ? "Super Admin: Full Visibility (incl. ceo@)" : ("Dept: " + (mb.department || "general").toUpperCase() + " + support@ & management@"); const sp = document.getElementById("vicSuperMailRoutingPanel"); if (sp) sp.classList.toggle("hidden", !mb.isSuperAdmin); if (mb.isSuperAdmin) { const rl = document.getElementById("vicRulesList"); if (rl) rl.innerHTML = (mb.rules || []).map(r => "<div>• <strong>" + r.address + "</strong> → " + r.scope + (r.department ? (" (" + r.department + ")") : "") + "</div>").join("") || "<div>Default active: ceo@ (Super Only), support@ & management@ (All Admins)</div>"; const se = document.getElementById("vicStaffDeptEmail"), sl = document.getElementById("vicStaffDeptList"); if (se && Array.isArray(mb.staffList)) se.innerHTML = mb.staffList.map(s => "<option value=\"" + s.email + "\">" + (s.name || s.email) + "</option>").join(""); if (sl && Array.isArray(mb.staffList)) sl.innerHTML = mb.staffList.map(s => "<div>• " + (s.name || s.email) + " — <strong>" + (s.department || "general") + "</strong></div>").join(""); }
     const sel = document.getElementById("vicComposeFrom");
     if (sel && Array.isArray(mb.allowedSenders) && (!sel.options.length || sel.dataset.loaded !== "1")) {
       sel.innerHTML = mb.allowedSenders.map(a => "<option value=\"" + a + "\">From: " + a + "</option>").join("");
