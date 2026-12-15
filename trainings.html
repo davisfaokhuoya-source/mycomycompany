@@ -918,6 +918,7 @@
                 <nav class="lp-nav" id="main-tabs" aria-label="Student navigation">
                     <button onclick="switchTab(0)" id="tab-0" class="nav-link active"><i
                             class="fa-solid fa-graduation-cap"></i> My learning</button>
+                    <button onclick="switchTab(7);if(window.renderMyCoursesTab)renderMyCoursesTab();" id="tab-7" class="nav-link"><i class="fa-solid fa-book-bookmark"></i> My Courses</button>
                     <button onclick="switchTab(1)" id="tab-1" class="nav-link"><i
                             class="fa-solid fa-clock-rotate-left"></i> History</button>
                     <button onclick="switchTab(2)" id="tab-2" class="nav-link"><i class="fa-solid fa-certificate"></i>
@@ -1018,6 +1019,20 @@
                 </div>
 
                 <!-- HISTORY -->
+                <div id="tab-content-7" class="tab-pane d-none">
+                    <div class="panel p-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div>
+                                <h5 class="fw-bold mb-1"><i class="fa-solid fa-book-bookmark text-brand me-2"></i>My Courses</h5>
+                                <p class="text-muted small mb-0">Courses you have enrolled or applied for. Open any classroom to study or take your assessment.</p>
+                            </div>
+                            <span class="badge bg-light text-dark border" id="my-courses-count">0 enrolled</span>
+                        </div>
+                        <div class="row g-3" id="my-courses-grid">
+                            <div class="col-12 text-center py-4 text-muted">Loading your enrolled courses...</div>
+                        </div>
+                    </div>
+                </div>
                 <div id="tab-content-5" class="tab-pane d-none">
                     <div class="panel p-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -1539,7 +1554,7 @@
             if (r && r.success) openCourseClassroom(cur.courseId, cur.courseName);
             else if (btn) { btn.disabled = false; btn.textContent = "Mark Today Attendance"; }
         }
-        function handleDashboardCourseClick(cid,ct){if(window._myCertifiedIds&&window._myCertifiedIds.has(String(cid||""))){if(typeof switchTab==="function")switchTab(2);return;}var cObj=(typeof allCourses!=="undefined"&&Array.isArray(allCourses))?allCourses.find(function(x){return String(x.courseId||"")===String(cid||"");}):null;var isFree=cObj&&(cObj.isFree||Number(cObj.amount||0)===0);var en=window._myEnrolledIds&&window._myEnrolledIds.has(String(cid||""));if(en||isFree){openClassroomTab(cid,ct);return;}if(window._myCertifiedIds&&window._myCertifiedIds.has(String(cid||""))){if(typeof switchTab==="function")switchTab(2);return;}var cObj=(typeof allCourses!=="undefined"&&Array.isArray(allCourses))?allCourses.find(function(x){return String(x.courseId||"")===String(cid||"");}):null;var isFree=cObj&&(cObj.isFree||Number(cObj.amount||0)===0);var en=window._myEnrolledIds&&window._myEnrolledIds.has(String(cid||""));if(en||isFree){openCourseClassroom(cid,ct);return;}if(window._myCertifiedIds&&window._myCertifiedIds.has(String(cid||""))){if(typeof switchTab==="function")switchTab(2);return;}var en=window._myEnrolledIds&&window._myEnrolledIds.has(String(cid||""));if(en){openCourseClassroom(cid,ct);return;}if(window._myCertifiedIds&&window._myCertifiedIds.has(String(cid||""))){if(typeof switchTab==="function")switchTab(2);return;}var en=window._myEnrolledIds&&window._myEnrolledIds.has(String(cid||""));if(en){if(typeof startTest==="function"){startTest(cid,ct||"Course Assessment");return;}showSection("materialsSection");return;}registerForTrainingCourse(cid,ct);}
+        function handleDashboardCourseClick(cid,ct){if(window._myCertifiedIds&&window._myCertifiedIds.has(String(cid||""))){if(typeof switchTab==="function")switchTab(2);return;}var cObj=(typeof allCourses!=="undefined"&&Array.isArray(allCourses))?allCourses.find(function(x){return String(x.courseId||"")===String(cid||"");}):null;var en=window._myEnrolledIds&&window._myEnrolledIds.has(String(cid||""));if(en){openClassroomTab(cid,ct);return;}if(window._myCertifiedIds&&window._myCertifiedIds.has(String(cid||""))){if(typeof switchTab==="function")switchTab(2);return;}var cObj=(typeof allCourses!=="undefined"&&Array.isArray(allCourses))?allCourses.find(function(x){return String(x.courseId||"")===String(cid||"");}):null;var isFree=cObj&&(cObj.isFree||Number(cObj.amount||0)===0);var en=window._myEnrolledIds&&window._myEnrolledIds.has(String(cid||""));if(en||isFree){openCourseClassroom(cid,ct);return;}if(window._myCertifiedIds&&window._myCertifiedIds.has(String(cid||""))){if(typeof switchTab==="function")switchTab(2);return;}var en=window._myEnrolledIds&&window._myEnrolledIds.has(String(cid||""));if(en){openCourseClassroom(cid,ct);return;}if(window._myCertifiedIds&&window._myCertifiedIds.has(String(cid||""))){if(typeof switchTab==="function")switchTab(2);return;}var en=window._myEnrolledIds&&window._myEnrolledIds.has(String(cid||""));if(en){if(typeof startTest==="function"){startTest(cid,ct||"Course Assessment");return;}showSection("materialsSection");return;}registerForTrainingCourse(cid,ct);}
         function showRegisterFromLogin() {
             try { if (loginModal) loginModal.hide(); } catch (_) { }
             showEnrolModal();
@@ -2587,7 +2602,7 @@
                 }
 
                 allCourses = result.courses;
-                window._myEnrolledIds=new Set(((result.enrollments||[]).filter(function(e){return e&&(e.paid||e.status==="active"||e.amount===0);}).map(function(e){return String(e.courseId||"");})));window._myCertifiedIds=new Set(((result.certificates||[]).filter(function(c){return c&&String(c.status||"").toLowerCase()!=="revoked";}).map(function(c){return String(c.courseId||"");})));try{renderDashboardTimetable(result.courses||[]);}catch(_){}try{renderDashboardTimetable(result.courses||[]);}catch(_){}renderCourses(allCourses);
+                window._myEnrolledIds=new Set(((result.enrollments||[]).filter(function(e){return e&&(e.paid||e.status==="active"||e.amount===0);}).map(function(e){return String(e.courseId||"");})));window._myCertifiedIds=new Set(((result.certificates||[]).filter(function(c){return c&&String(c.status||"").toLowerCase()!=="revoked";}).map(function(c){return String(c.courseId||"");})));try{renderDashboardTimetable(result.courses||[]);if(window.renderMyCoursesTab)renderMyCoursesTab();}catch(_){}try{renderDashboardTimetable(result.courses||[]);}catch(_){}renderCourses(allCourses);
 
             } catch (error) {
                 console.error("loadCourses error:", error);
@@ -2648,7 +2663,7 @@
                             ? `<button type="button" class="btn btn-secondary w-100 mb-2" disabled>${course.locked ? 'Locked' : 'Registration closed'}</button>`
                             : `<button onclick="event.preventDefault();handleDashboardCourseClick('${course.courseId}', '${course.courseName.replace(/'/g, "\'")}')" 
                                      class="btn btn-brand w-100 mb-2">
-                                ${course.isFree || Number(course.amount) === 0 ? 'Open Classroom' : ((window._myCertifiedIds && window._myCertifiedIds.has(String(course.courseId || ""))) ? '🏅 View Certificate' : ((window._myEnrolledIds && window._myEnrolledIds.has(String(course.courseId || ""))) ? 'Open Classroom' : 'Register now'))}
+                                ${(window._myCertifiedIds && window._myCertifiedIds.has(String(course.courseId || ""))) ? "🏅 View Certificate" : ((window._myEnrolledIds && window._myEnrolledIds.has(String(course.courseId || ""))) ? "Open Classroom" : ((course.isFree || Number(course.amount) === 0) ? "Apply now" : "Register now"))}
                              </button>`)}
                         
                         <small class="text-muted d-block text-center">
@@ -3086,6 +3101,28 @@ function applyForCourse(courseId, courseName) {
   }
   var id = cid || (s && s.value) || (l[0] && l[0].courseId) || "";
   if (id && typeof loadClassroomIntoTab === "function") loadClassroomIntoTab(id, cn);
+};
+window.renderMyCoursesTab = function() {
+  var grid = document.getElementById("my-courses-grid");
+  var badge = document.getElementById("my-courses-count");
+  if (!grid) return;
+  var list = (typeof allCourses !== "undefined" && Array.isArray(allCourses)) ? allCourses : [];
+  var mine = list.filter(function(c) {
+    var id = String(c.courseId || "");
+    return (window._myEnrolledIds && window._myEnrolledIds.has(id)) || (window._myCertifiedIds && window._myCertifiedIds.has(id));
+  });
+  if (badge) badge.textContent = mine.length + " enrolled";
+  if (!mine.length) {
+    grid.innerHTML = "<div class=\"col-12 text-center py-4 text-muted\">You have not enrolled in any course yet. <button type=\"button\" class=\"btn btn-sm btn-brand ms-2\" onclick=\"switchTab(0)\">Browse Courses</button></div>";
+    return;
+  }
+  grid.innerHTML = mine.map(function(c) {
+    var id = String(c.courseId || "");
+    var certified = window._myCertifiedIds && window._myCertifiedIds.has(id);
+    var desc = String(c.description || "Enrolled course.").trim();
+    if (desc.length > 85) desc = desc.slice(0, 85) + "...";
+    return "<div class=\"col-md-6 col-lg-4\"><div class=\"academic-card p-4 h-100 d-flex flex-column\"><div class=\"d-flex justify-content-between align-items-center mb-2\"><span class=\"badge " + (certified ? "bg-success-subtle text-success" : "bg-warning-subtle text-dark") + "\">" + (certified ? "Certified" : "Enrolled") + "</span><small class=\"text-muted\">" + (c.mode || "Self-paced") + "</small></div><h6 class=\"fw-bold mb-2\">" + (c.courseName || id) + "</h6><p class=\"small text-muted flex-grow-1\">" + desc + "</p><button type=\"button\" onclick=\"" + (certified ? "switchTab(2)" : ("openClassroomTab(" + JSON.stringify(id) + "," + JSON.stringify(c.courseName || id) + ")")) + "\" class=\"btn btn-brand w-100 mt-2\">" + (certified ? "View Certificate" : "Open Classroom") + "</button></div></div>";
+  }).join("");
 };
 function switchTab(n) {
             // Deactivate all tabs
