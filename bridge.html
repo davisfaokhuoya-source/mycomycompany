@@ -6330,7 +6330,8 @@
                                 </select>
                             </div>
                             <input id="vicComposeSubject" type="text" placeholder="Subject..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white" />
-                            <textarea id="vicComposeBody" rows="4" placeholder="Type your message to send directly..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white"></textarea>
+                            <textarea id="vicComposeBody" rows="3" placeholder="Type your message to send directly..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white"></textarea>
+                            <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400"><label class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-amber-500 text-slate-300"><i class="fa-solid fa-paperclip text-amber-400"></i><span>Attach Files</span><input id="vicComposeFiles" type="file" multiple class="hidden" onchange="document.getElementById('vicComposeFileCount').textContent = this.files.length ? (this.files.length + ' file(s) selected') : 'No files attached'" /></label><span id="vicComposeFileCount">No files attached</span></div>
                             <button type="button" onclick="vicSendAdminDirectEmail()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-1.5 rounded text-xs"><i class="fa-solid fa-paper-plane mr-1"></i>Send Email</button>
                         </div>
                     </div>
@@ -26484,16 +26485,17 @@ async function vicSendAdminDirectEmail() {
   const subject = (document.getElementById("vicComposeSubject") || {}).value.trim();
   const body = (document.getElementById("vicComposeBody") || {}).value.trim();
   if (!to || !subject || !body) return alert("Please enter recipient, subject, and message.");
-  const res = await executeSecureBridgeCall("agent", "admin-email-send", { fromEmail, to, purpose, subject, body });
+  const fInput = document.getElementById("vicComposeFiles"); const attachments = []; if (fInput && fInput.files && fInput.files.length) { for (const f of Array.from(fInput.files)) { const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result || "").split(",")[1] || ""); r.onerror = no; r.readAsDataURL(f); }); if (b64) attachments.push({ filename: f.name, content: b64 }); } }
+  const res = await executeSecureBridgeCall("agent", "admin-email-send", { fromEmail, to, purpose, subject, body, attachments });
   if (!res || !res.success) return alert((res && res.message) || "Send failed");
-  document.getElementById("vicComposeTo").value = ""; document.getElementById("vicComposeSubject").value = ""; document.getElementById("vicComposeBody").value = "";
+  document.getElementById("vicComposeTo").value = ""; document.getElementById("vicComposeSubject").value = ""; document.getElementById("vicComposeBody").value = ""; if (document.getElementById("vicComposeFiles")) document.getElementById("vicComposeFiles").value = ""; if (document.getElementById("vicComposeFileCount")) document.getElementById("vicComposeFileCount").textContent = "No files attached";
   alert("Email sent from " + res.fromEmail + "!");
   document.getElementById("vicEmailBoxSel").value = "outbound";
   vicLoadAdminEmails();
 }
 document.addEventListener("click", e => { if (e.target && e.target.closest("[data-target-view=\"outbound-email\"]")) setTimeout(vicLoadAdminEmails, 200); });
 document.addEventListener("click", e => { if (e.target && e.target.closest("button") && /Refresh/i.test(e.target.textContent)) setTimeout(vicLoadAdminEmails, 150); });
-setTimeout(() => { const v = document.getElementById("view-outbound-email"); if (v && !v.classList.contains("hidden")) vicLoadAdminEmails(); }, 1200);
+const vEl = document.getElementById("view-outbound-email"); if (vEl) { new MutationObserver(() => { if (!vEl.classList.contains("hidden")) { const bs = document.getElementById("vicEmailBoxSel"); if (bs && !bs.dataset.init) { bs.value = "inbound"; bs.dataset.init = "1"; } vicLoadAdminEmails(); } }).observe(vEl, { attributes: true, attributeFilter: ["class"] }); if (!vEl.classList.contains("hidden")) vicLoadAdminEmails(); }
 </script>
 </body>
 </html>
