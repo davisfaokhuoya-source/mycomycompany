@@ -3195,7 +3195,7 @@
             const code = document.getElementById("verifyCode").value.trim();
             if (code.length !== 6) return showVerifyStatus("Enter 6 digits", "danger");
             const res = await apiCall("verify", { email: currentRegEmail, code });
-            if (res.success) {
+            if (res.success && res.token && res.user && res.user.email) {
                 showVerifyStatus("Email verified successfully!", "success");
                 setTimeout(() => {
                     closeVerifyModal();
@@ -3218,7 +3218,7 @@
             if (!currentRegEmail) return showToast("No email on file to resend to — please register or log in again", "error");
             disableBtn("resendVerifyBtn", 15000);
             const res = await apiCall("resendVerificationCode", { email: currentRegEmail });
-            if (res.success) {
+            if (res.success && res.token && res.user && res.user.email) {
                 showVerifyStatus("A new code has been sent to " + currentRegEmail + ". Check your inbox or spam folder.", "success");
             } else {
                 showVerifyStatus(res.message || "Could not resend code", "danger");
@@ -3244,7 +3244,7 @@
             // showLoading=false: the button itself already shows a spinner via
             // disableBtn(), so we don't need the separate top-right loader too.
             const res = await apiCall("login", { email, password }, false);
-            if (res.success) {
+            if (res.success && res.token && res.user && res.user.email) {
                 currentToken = res.token;
                 currentUser = res.user;
                 localStorage.setItem("victoriasToken", currentToken);
@@ -3469,7 +3469,7 @@
                 const res = await apiCall("submitWeeklyReport", {
                     token: currentToken, jobsCompleted, highlights, challenges, nextWeekPlan
                 });
-                if (res.success) {
+                if (res.success && res.token && res.user && res.user.email) {
                     showToast("Thanks — your weekly report was submitted!", "success");
                     const modalEl = document.getElementById("weeklyReportModal");
                     bootstrap.Modal.getOrCreateInstance(modalEl).hide();
@@ -4103,7 +4103,7 @@
             if (!formData.clientName || !formData.phone || !formData.service) return showToast("Client name, phone and service are required", "error");
             if (formData.comments.length < 50) return showToast("Comments must be at least 50 characters", "error");
             const res = await apiCall("submitClient", { token: currentToken, formData }, false);
-            if (res.success) {
+            if (res.success && res.token && res.user && res.user.email) {
                 showToast("Client submitted successfully!", "success");
                 clearForm("tabContent0");
                 loadMyRecords();
@@ -4298,7 +4298,7 @@
             const message = document.getElementById("upgradeMessage").value.trim();
             if (!message) return showToast("Please describe your request", "error");
             const res = await apiCall("requestUpgrade", { token: currentToken, requestType, message }, false);
-            if (res.success) { showToast("Request submitted!", "success"); clearForm("tabContent2"); loadMyUpgrades(); showTab(3); }
+            if (res.success && res.token && res.user && res.user.email) { showToast("Request submitted!", "success"); clearForm("tabContent2"); loadMyUpgrades(); showTab(3); }
             else showToast(res.message || "Failed", "error");
         }
 
@@ -4361,7 +4361,7 @@
             const amount = parseFloat(balText.replace(/[₦,]/g, "")) || 0;
             if (amount < 10000) return showToast("Minimum payout is ₦10,000", "error");
             const res = await apiCall("requestPayment", { token: currentToken, amount }, false);
-            if (res.success) { showToast(res.message || "Payout request submitted!", "success"); await loadEarningsAndPayout(); }
+            if (res.success && res.token && res.user && res.user.email) { showToast(res.message || "Payout request submitted!", "success"); await loadEarningsAndPayout(); }
             else showToast(res.message || "Failed", "error");
         }
 
@@ -4391,7 +4391,7 @@
             if (newEmail) data.newEmail = newEmail;
             if (emailVerifyCode) data.emailVerifyCode = emailVerifyCode;
             const res = await apiCall("updateProfile", { token: currentToken, ...data }, false);
-            if (res.success) {
+            if (res.success && res.token && res.user && res.user.email) {
                 if (res.requiresEmailVerification) {
                     document.getElementById("emailVerifyCodeRow").style.display = "block";
                     showToast("Verification code sent to your current email. Enter it to confirm change.", "info");
@@ -4416,7 +4416,7 @@
                 const newPass = document.getElementById("newPassword").value;
                 if (!code || !newPass) return showToast("Code and new password required", "error");
                 const res = await apiCall("resetPassword", { email: currentResetEmail, code, newPassword: newPass });
-                if (res.success) { showToast(res.message, "success"); bootstrap.Modal.getInstance(document.getElementById("forgotModal")).hide(); }
+                if (res.success && res.token && res.user && res.user.email) { showToast(res.message, "success"); bootstrap.Modal.getInstance(document.getElementById("forgotModal")).hide(); }
                 else showToast(res.message || "Reset failed", "error");
             } else {
                 const email = document.getElementById("forgotEmail").value.trim();
@@ -4424,7 +4424,7 @@
                 btn.disabled = true; btn.textContent = "Sending...";
                 const res = await apiCall("forgotPassword", { email });
                 btn.disabled = false; btn.textContent = "Send Reset Code";
-                if (res.success) {
+                if (res.success && res.token && res.user && res.user.email) {
                     currentResetEmail = email;
                     document.getElementById("forgotStep1").classList.add("d-none");
                     step2.classList.remove("d-none");
@@ -4510,7 +4510,7 @@
             const res = await apiCall("replyToMessage", { token: currentToken, originalRowIndex: currentReplyRowIndex, replyMessage: replyText }, false);
             const modal = bootstrap.Modal.getInstance(document.getElementById("replyModal"));
             if (modal) modal.hide();
-            if (res.success) { showToast("Reply sent!", "success"); loadMessages(); }
+            if (res.success && res.token && res.user && res.user.email) { showToast("Reply sent!", "success"); loadMessages(); }
             else showToast(res.message || "Failed", "error");
             btn.disabled = false; btn.innerHTML = orig;
         }
@@ -4605,7 +4605,7 @@
             reader.onload = async (e) => {
                 const base64 = e.target.result.split(",")[1];
                 const res = await apiCall("uploadDocument", { token: currentToken, fileName: file.name, fileType: file.type, base64, size: Math.round(file.size / 1024) }, false);
-                if (res.success) { showToast(res.message, "success"); fileInput.value = ""; }
+                if (res.success && res.token && res.user && res.user.email) { showToast(res.message, "success"); fileInput.value = ""; }
                 else showToast(res.message || "Upload failed", "error");
             };
             reader.readAsDataURL(file);
@@ -5039,7 +5039,7 @@
                     base64Data,
                     sizeKB: Math.round(file.size / 1024)
                 });
-                if (res.success) {
+                if (res.success && res.token && res.user && res.user.email) {
                     showToast("Passport submitted!", "success");
                     loadPassportCard();
                 } else {
@@ -5065,7 +5065,7 @@
             const nin = document.getElementById("ninInput").value.trim();
             if (!/^\d{11}$/.test(nin)) return showToast("NIN must be exactly 11 digits", "error");
             const res = await apiCall("submitNIN", { token: currentToken, nin });
-            if (res.success) {
+            if (res.success && res.token && res.user && res.user.email) {
                 showToast("NIN submitted!", "success");
                 renderNinCard(nin.slice(0, 3) + "*****" + nin.slice(-3));
             } else {
@@ -5414,7 +5414,7 @@
             const message = document.getElementById("complaintMessage").value.trim();
             if (!subject || !message) return showToast("Subject and message required", "error");
             const res = await apiCall("submitComplaint", { token: currentToken, subject, message }, false);
-            if (res.success) {
+            if (res.success && res.token && res.user && res.user.email) {
                 showToast("Complaint submitted! We will respond soon.", "success");
                 document.getElementById("complaintSubject").value = "";
                 document.getElementById("complaintMessage").value = "";
