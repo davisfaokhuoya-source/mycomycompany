@@ -3180,7 +3180,7 @@
             if (!data.state || !data.qualifications || !data.experience) return showToast("State of residence, qualifications and experience are required", "error");
             // showLoading=false: regBtn already shows its own spinner via disableBtn()
             const res = await apiCall("register", data, false);
-            if (res.success) {
+            if (res.success && res.token && res.user && res.user.email) {
                 currentRegEmail = data.email;
                 document.getElementById("verifyEmailDisplay").innerHTML = `Code sent to <strong>${res.email}</strong>`;
                 new bootstrap.Modal(document.getElementById("verifyModal")).show();
@@ -3254,7 +3254,7 @@
                 document.getElementById("dashboardSection").classList.remove("d-none");
                 loadDashboard(res.assessmentNotification);
                 announceTargetIfSet();
-            } else if (res.message && res.message.toLowerCase().includes("verify")) {
+            } else if (res.requiresVerification || (res.message && res.message.toLowerCase().includes("verify"))) {
                 currentRegEmail = email;
                 document.getElementById("verifyEmailDisplay").innerHTML = `Please verify your email first. Enter the code sent to <strong>${email}</strong> during registration, or click "Resend Verification Code" below if you no longer have it.`;
                 new bootstrap.Modal(document.getElementById("verifyModal")).show();
@@ -5511,7 +5511,7 @@
                 return;
             }
 
-            const savedToken = localStorage.getItem("victoriasToken");
+            let savedToken = localStorage.getItem("victoriasToken"); if (savedToken === "null" || savedToken === "undefined") { localStorage.removeItem("victoriasToken"); localStorage.removeItem("victoriasUser"); savedToken = null; }
             const savedUser = localStorage.getItem("victoriasUser");
             if (savedToken && savedUser) {
                 try {
