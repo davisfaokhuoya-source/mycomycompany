@@ -1,5 +1,7 @@
 (function() {
   let latestNodes = [];
+  const API_URL = ["https://", "app", ".", "thevictorias.com.ng"].join("");
+
   window.vicOpenArchNode = function(id) {
     if (!document.getElementById('vicArchNodeModal')) {
       document.body.insertAdjacentHTML('beforeend', `<div id="vicArchNodeModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,.84);z-index:99999;align-items:center;justify-content:center;padding:16px;"><div style="background:#0f172a;border:1px solid #334155;border-radius:14px;max-width:520px;width:100%;padding:22px;color:#f8fafc;"><div style="display:flex;justify-content:space-between;"><h3 id="vicAnTitle" style="margin:0;font-size:18px;"></h3><button onclick="document.getElementById('vicArchNodeModal').style.display='none'" style="background:#1e293b;border:1px solid #334155;color:#fff;border-radius:6px;padding:3px 9px;cursor:pointer;">✕</button></div><div id="vicAnFn" style="font-size:12px;color:#38bdf8;margin-top:4px;font-family:monospace;"></div><div id="vicAnSummary" style="margin-top:12px;padding:10px;background:#1e293b;border-radius:8px;font-size:13px;"></div><ul id="vicAnDetails" style="margin-top:10px;padding-left:18px;font-size:12.5px;color:#cbd5e1;"></ul></div></div>`);
@@ -12,6 +14,7 @@
     document.getElementById('vicAnDetails').innerHTML = (n.details || []).map(d => '<li>' + d + '</li>').join('');
     document.getElementById('vicArchNodeModal').style.display = 'flex';
   };
+
   window.__vicCallOps = async function(action, payload) {
     let token = '';
     for (const s of [localStorage, sessionStorage]) {
@@ -21,9 +24,17 @@
         else if (v && v.includes('"token"')) { try { const p = JSON.parse(v); if (p.token) token = p.token; } catch (e) {} }
       }
     }
-    const r = await fetch('https://thevictorias.com.ng', { method: 'POST', headers: { 'Content-Type': 'text/plain', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify({ system: 'agent', action, payload: payload || {}, token }) });
+    const r = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: JSON.stringify({ system: 'agent', action, payload: payload || {}, token })
+    });
     return r.json();
   };
+
+  window.__vicSetArchNodes = function(n) { latestNodes = n; };
+})();
+(function() {
   window.__vicLoadOpsChart = async function() {
     const grid = document.getElementById('vicArchFlowGrid');
     const mem = document.getElementById('vicOpsMemoryBox');
@@ -31,7 +42,7 @@
     try {
       const data = await window.__vicCallOps('ops-architecture-audit');
       if (!data || !Array.isArray(data.nodes)) return;
-      latestNodes = data.nodes;
+      window.__vicSetArchNodes(data.nodes);
       const colors = { working: '#10b981', degraded: '#f59e0b', blocked: '#ef4444' };
       grid.innerHTML = data.nodes.map(n => `<div onclick="vicOpenArchNode('${n.id}')" style="background:#0f172a;border:1px solid ${colors[n.status] || '#10b981'};border-radius:10px;padding:11px;cursor:pointer;"><div style="font-size:10px;color:#94a3b8;font-weight:700;">${n.stage} • <span style="color:${colors[n.status]}">${n.status.toUpperCase()}</span></div><div style="font-size:13px;font-weight:700;color:#fff;margin:3px 0;">${n.title}</div><div style="font-size:11.5px;color:#cbd5e1;">${n.summary}</div><div style="font-size:10.5px;color:#38bdf8;margin-top:5px;">Click for details ➔</div></div>`).join('');
       if (data.memorySummary && mem) {
@@ -41,6 +52,7 @@
       }
     } catch (e) {}
   };
+
   setInterval(() => {
     const view = document.getElementById('view-monitor-overview');
     if (!view) return;

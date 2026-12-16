@@ -23,17 +23,10 @@
   ];
 
   async function hydrateServiceModal() {
-    const modal = Array.from(document.querySelectorAll('div')).find(el => el.offsetParent !== null && el.textContent.includes('Service availability (buy / renew)') && el.textContent.includes('Save changes'));
-    if (!modal || modal.dataset.vicSwitchesBuilt === '1') return;
-    modal.dataset.vicSwitchesBuilt = '1';
-
-    const noKeysEl = Array.from(modal.querySelectorAll('*')).find(el => el.children.length === 0 && /No keys|All listed services/i.test(el.textContent.trim()));
-    const container = document.createElement('div');
-    container.id = 'vicServiceToggleGrid';
-    container.style.cssText = 'margin-top:12px;max-height:360px;overflow-y:auto;padding-right:4px;display:grid;gap:6px;';
-    container.innerHTML = '<div style="font-size:12px;color:#94a3b8;">Loading client packages & portal functions...</div>';
-    if (noKeysEl && noKeysEl.parentElement) noKeysEl.parentElement.appendChild(container);
-    else modal.appendChild(container);
+    const panel = document.getElementById('platformAvailabilityPanel');
+    const list = document.getElementById('platformAvailList');
+    if (!panel || panel.classList.contains('hidden') || !list || panel.dataset.vicSwitchesBuilt === '1') return;
+    panel.dataset.vicSwitchesBuilt = '1';
 
     let state = {};
     try {
@@ -42,21 +35,23 @@
     } catch (e) {}
 
     let lastGroup = '';
-    container.innerHTML = ITEMS.map(item => {
+    list.innerHTML = ITEMS.map(item => {
       const checked = state[item.key] !== false ? 'checked' : '';
       const hdr = item.group !== lastGroup ? `<div style="font-size:11px;text-transform:uppercase;color:#38bdf8;font-weight:700;margin-top:8px;">${lastGroup = item.group}</div>` : '';
       return hdr + `<label style="display:flex;justify-content:space-between;align-items:center;background:#1e293b;border:1px solid #334155;padding:7px 10px;border-radius:8px;font-size:12.5px;color:#f8fafc;cursor:pointer;"><span>${item.label}</span><input type="checkbox" data-svc-key="${item.key}" ${checked} style="width:16px;height:16px;accent-color:#10b981;cursor:pointer;"></label>`;
     }).join('');
 
-    const saveBtn = Array.from(modal.querySelectorAll('button')).find(b => /Save changes/i.test(b.textContent));
+    const saveBtn = panel.querySelector('button.bg-emerald-700');
     if (saveBtn) {
-      saveBtn.addEventListener('click', async () => {
+      saveBtn.onclick = async () => {
         const next = {};
-        container.querySelectorAll('input[data-svc-key]').forEach(cb => { next[cb.dataset.svcKey] = cb.checked; });
-        await window.__vicCallOps('agent-set-platform-service-availability', { availability: next });
-      });
+        list.querySelectorAll('input[data-svc-key]').forEach(cb => { next[cb.dataset.svcKey] = cb.checked; });
+        const r = await window.__vicCallOps('agent-set-platform-service-availability', { availability: next });
+        const st = document.getElementById('platformAvailStatus');
+        if (st) st.textContent = (r && r.message) || 'Saved!';
+      };
     }
   }
 
-  setInterval(hydrateServiceModal, 700);
+  setInterval(hydrateServiceModal, 600);
 })();
