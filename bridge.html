@@ -26604,6 +26604,40 @@ document.addEventListener("click", e => {
 setTimeout(() => vicLoadAdminEmails(true), 1500);
 setInterval(() => vicLoadAdminEmails(true), 12000);
 </script>
+<script>
+async function vicAutoSyncAiRoles() {
+  const box = document.getElementById("aiRoleAssignRows");
+  if (!box) return;
+  const [provRes, roleRes] = await Promise.all([
+    executeSecureBridgeCall("agent", "agent-ai-list-providers", {}),
+    executeSecureBridgeCall("agent", "agent-ai-sync-roles", {})
+  ]);
+  const providers = (provRes && (provRes.providers || provRes.items || provRes.data)) || [];
+  const catalog = (roleRes && roleRes.catalog) || [];
+  const assigns = (roleRes && roleRes.assignments) || [];
+  if (!catalog.length || !providers.length) return;
+  const map = new Map(assigns.map(a => [a.role, a.providerId]));
+  box.innerHTML = catalog.map(c => {
+    const cur = map.get(c.role) || "";
+    const opts = providers.map(p => "<option value=\"" + p.id + "\"" + (p.id === cur ? " selected" : "") + ">" + (p.label || p.id) + "</option>").join("");
+    return "<div class=\"grid grid-cols-1 sm:grid-cols-2 gap-2 items-center\"><span class=\"text-slate-300\">" + c.label + "</span><select onchange=\"vicSetSingleAiRole('" + c.role + "', this.value)\" class=\"bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white\">" + opts + "</select></div>";
+  }).join("");
+}
+async function vicSetSingleAiRole(role, providerId) {
+  await executeSecureBridgeCall("agent", "agent-ai-set-role", { role, providerId });
+  const st = document.getElementById("aiProvStatus");
+  if (st) st.textContent = "Auto-updated role [" + role + "] → " + providerId;
+}
+document.addEventListener("click", e => {
+  if (e.target && (e.target.closest("[data-hub=\"aiproviders\"]") || /Save provider/i.test(e.target.textContent || ""))) {
+    setTimeout(vicAutoSyncAiRoles, 450);
+  }
+});
+setTimeout(() => {
+  const box = document.getElementById("aiRoleAssignRows");
+  if (box && box.offsetParent !== null) vicAutoSyncAiRoles();
+}, 1400);
+</script>
 </body>
 </html>
 <script>
