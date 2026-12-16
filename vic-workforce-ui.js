@@ -2,8 +2,8 @@
   window.__vicWorkerDirectory = window.__vicWorkerDirectory || {};
 
   document.body.insertAdjacentHTML('beforeend', `
-    <div id="vicWorkerProfileModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,.78);z-index:99999;align-items:center;justify-content:center;padding:16px;">
-      <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;max-width:480px;width:100%;padding:22px;color:#f8fafc;">
+    <div id="vicWorkerProfileModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,.82);z-index:99999;align-items:center;justify-content:center;padding:16px;">
+      <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;max-width:480px;width:100%;padding:22px;color:#f8fafc;box-shadow:0 25px 60px rgba(0,0,0,.7);">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;">
           <div>
             <div id="vicWpDept" style="font-size:11px;text-transform:uppercase;color:#38bdf8;font-weight:700;"></div>
@@ -33,7 +33,7 @@
     if (!w) return;
     document.getElementById('vicWpDept').textContent = (w.department || 'AI Workforce') + ' Department';
     document.getElementById('vicWpName').textContent = w.personaName || w.name || 'AI Specialist';
-    document.getElementById('vicWpTitle').textContent = (w.role || w.origName || 'Specialist') + (w._id ? ' • ID: ' + w._id : '');
+    document.getElementById('vicWpTitle').textContent = (w.origName || w.role || 'Specialist') + (w._id ? ' • ID: ' + w._id : '');
     document.getElementById('vicWpPersonality').textContent = w.personality || 'Analytical, detail-oriented, and proactive autonomous specialist.';
     document.getElementById('vicWpQuals').textContent = Array.isArray(w.qualifications) ? w.qualifications.join(' • ') : (w.qualifications || 'Certified Enterprise Workflow Specialist & SOP Execution');
     document.getElementById('vicWpStatus').textContent = 'Quality Score: ' + (w.qualityScore || 88) + '% • Status: ' + (w.status || 'idle').toUpperCase();
@@ -41,43 +41,41 @@
   };
 
   async function hydrateWorkers() {
-    const wf = document.getElementById('view-ai-workforce');
-    if (!wf || wf.classList.contains('hidden') || typeof executeSecureBridgeCall !== 'function') return;
+    const board = document.getElementById('aiDeptBoard');
+    if (!board || typeof executeSecureBridgeCall !== 'function') return;
     try {
       const res = await executeSecureBridgeCall('agent', 'agent-ai-list-departments', {});
       const depts = (res && res.departments) || [];
-      const ordered = [];
+      const flatWorkers = [];
       depts.forEach(d => {
         (d.workers || []).forEach((w, idx) => {
           const fallbackTitle = (d.name || d.id) + ' Worker ' + (idx + 1);
-          const item = { ...w, department: d.name || d.id, origName: fallbackTitle };
+          const item = { ...w, department: d.name || d.id, origName: w.name && /Worker\s*\d+/i.test(w.name) ? w.name : fallbackTitle };
           const key = String(w._id || fallbackTitle).toLowerCase();
           window.__vicWorkerDirectory[key] = item;
-          window.__vicWorkerDirectory[fallbackTitle.toLowerCase()] = item;
-          ordered.push({ key, fallbackTitle: fallbackTitle.toLowerCase(), item });
+          flatWorkers.push({ key, item });
         });
       });
 
-      wf.querySelectorAll('#aiDeptBoard div, #aiDeptBoard li').forEach(el => {
-        if (el.children.length > 4 || el.dataset.personaBound) return;
-        const txt = (el.textContent || '').trim().toLowerCase();
-        for (const entry of ordered) {
-          if (txt.startsWith(entry.fallbackTitle) && entry.item.personaName) {
-            el.dataset.personaBound = '1';
-            el.style.cursor = 'pointer';
-            el.addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') window.vicOpenWorkerProfile(entry.key); });
-            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
-            let n;
-            while ((n = walker.nextNode())) {
-              if (n.nodeValue && n.nodeValue.trim().toLowerCase() === entry.fallbackTitle) {
-                const sp = document.createElement('span');
-                sp.innerHTML = '<strong style="color:#fff;">' + entry.item.personaName + '</strong> <span style="color:#94a3b8;font-size:11px;">(' + entry.item.origName + ')</span> <span style="color:#38bdf8;font-size:11px;margin-left:6px;text-decoration:underline;">View Personality</span>';
-                n.parentNode.replaceChild(sp, n);
-                break;
-              }
-            }
-          }
-        }
+      const workerCards = Array.from(board.querySelectorAll('div')).filter(el => {
+        if (el.dataset.personaBound) return false;
+        const ownText = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue.trim()).join(' ');
+        const firstChildText = el.firstElementChild ? (el.firstElementChild.textContent || '').trim() : '';
+        return /Worker\s*\d+/i.test(ownText) || (/Worker\s*\d+/i.test(firstChildText) && el.children.length <= 4);
+      });
+
+      workerCards.forEach((card, idx) => {
+        const entry = flatWorkers[idx];
+        if (!entry || !entry.item.personaName) return;
+        card.dataset.personaBound = '1';
+        card.style.cursor = 'pointer';
+        card.title = 'Click to view ' + entry.item.personaName + "'s personality";
+        card.addEventListener('click', e => {
+          if (e.target && (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+          window.vicOpenWorkerProfile(entry.key);
+        });
+        const labelTarget = card.firstElementChild && /Worker\s*\d+/i.test(card.firstElementChild.textContent || '') ? card.firstElementChild : card;
+        labelTarget.innerHTML = '<strong style="color:#fff;">' + entry.item.personaName + '</strong> <span style="color:#94a3b8;font-size:11px;">(' + entry.item.origName + ')</span> <span style="color:#38bdf8;font-size:11px;margin-left:6px;text-decoration:underline;">View Personality</span>';
       });
     } catch (e) {}
   }
@@ -98,12 +96,12 @@
     } catch (e) {}
   }
 
-  setInterval(hydrateWorkers, 2500);
-  setTimeout(hydrateWorkers, 1000);
-  setTimeout(syncRoles, 1300);
+  setInterval(hydrateWorkers, 2000);
+  setTimeout(hydrateWorkers, 800);
+  setTimeout(syncRoles, 1100);
   document.addEventListener('click', e => {
     const t = (e.target && e.target.textContent || '').trim();
-    if (/AI Workforce|Refresh|Ensure defaults/i.test(t)) setTimeout(hydrateWorkers, 600);
-    if (/AI providers|Refresh|Save provider/i.test(t)) setTimeout(syncRoles, 600);
+    if (/AI Workforce|Refresh|Ensure defaults/i.test(t)) setTimeout(hydrateWorkers, 500);
+    if (/AI providers|Refresh|Save provider/i.test(t)) setTimeout(syncRoles, 500);
   });
 })();
