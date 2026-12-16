@@ -6431,6 +6431,16 @@
                     <div class="flex flex-wrap gap-2"><input id="vicSuperAiPrompt" type="text" placeholder="e.g. Audit the system, find a new Growth AI employee, or check unread support emails..." class="flex-1 min-w-[240px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" onkeydown="if(event.key==='Enter') vicRunSuperExecAi()" /><button type="button" onclick="vicRunSuperExecAi()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs">Execute / Analyze</button></div>
                     <div id="vicSuperAiOutput" class="hidden space-y-2 text-xs"></div>
                 </div>
+                <div class="bg-slate-900 border border-sky-500/40 rounded-xl p-3 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-xs font-mono text-sky-400 uppercase font-bold"><i class="fa-solid fa-flask-vial mr-1"></i> Self-Learning &amp; Sandbox Improvement Governance</h3>
+                            <p class="text-[11px] text-slate-400">Every self-improvement proposal (including from Super-Admin AI Assistant) must run &amp; pass isolated Sandbox Verification before Admin/Super Admin can approve it.</p>
+                        </div>
+                        <button type="button" onclick="vicScanSelfImprovements()" class="text-[11px] bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 px-2.5 py-1 rounded">Scan &amp; Generate Proposals</button>
+                    </div>
+                    <div id="vicSelfImproveBox" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs"></div>
+                </div>
                 <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
                     <div class="flex items-center justify-between"><h3 class="text-xs font-mono text-amber-400 uppercase">AI Staffing Recommendations (Employ / Fire — Approval Required)</h3><button type="button" onclick="vicScanAiStaffing()" class="text-[11px] bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded">Scan Workforce &amp; Propose</button></div>
                     <div id="vicAiStaffingRecsBox" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs"></div>
@@ -26577,6 +26587,40 @@ async function vicRemoveAdminDept() {
   if (!res || !res.success) return alert((res && res.message) || "Failed");
   if (typeof vicLoadAdminEmails === "function") vicLoadAdminEmails(true);
 }
+async function vicScanSelfImprovements() {
+  const box = document.getElementById("vicSelfImproveBox");
+  if (box) box.innerHTML = "<div class=\"text-slate-400\">Scanning telemetry &amp; loading sandbox proposals...</div>";
+  const res = await executeSecureBridgeCall("agent", "self-improve-scan", {});
+  const rows = (res && res.proposals) || [];
+  window._vicImproveProps = rows;
+  if (!box) return;
+  if (!rows.length) { box.innerHTML = "<div class=\"text-slate-500\">No active improvement proposals.</div>"; return; }
+  box.innerHTML = rows.map((p, i) => {
+    const sb = p.sandboxReport;
+    const badge = p.status === "sandbox_verified" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : (p.status === "promoted" ? "bg-sky-500/20 text-sky-300 border-sky-500/40" : (p.status === "rejected" || p.status === "sandbox_failed" ? "bg-red-500/20 text-red-300 border-red-500/40" : "bg-amber-500/20 text-amber-300 border-amber-500/40"));
+    const checksHtml = sb && Array.isArray(sb.checks) ? ("<div class=\"bg-slate-950 border border-slate-800 rounded p-2 text-[11px] space-y-0.5\">" + sb.checks.map(c => "<div>" + (c.passed ? "✅" : "❌") + " <strong>" + c.name + ":</strong> " + String(c.detail || "").replace(/</g, "&lt;") + "</div>").join("") + "</div>") : "";
+    let btns = "";
+    if (p.status === "proposed" || p.status === "sandbox_failed") {
+      btns = "<div class=\"flex gap-1.5 pt-1\"><button type=\"button\" onclick=\"vicRunSandboxProp(" + i + ")\" class=\"px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold\">1. Run Sandbox Verification</button><button type=\"button\" onclick=\"vicDecideSandboxProp(" + i + ", 'reject')\" class=\"px-2.5 py-1 rounded bg-slate-800 hover:bg-red-900/60 text-slate-300 text-[11px]\">Reject</button></div>";
+    } else if (p.status === "sandbox_verified") {
+      btns = "<div class=\"flex gap-1.5 pt-1\"><button type=\"button\" onclick=\"vicDecideSandboxProp(" + i + ", 'approve')\" class=\"px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold\">2. Approve &amp; Promote Live</button><button type=\"button\" onclick=\"vicDecideSandboxProp(" + i + ", 'reject')\" class=\"px-2.5 py-1 rounded bg-slate-800 hover:bg-red-900/60 text-slate-300 text-[11px]\">Reject</button></div>";
+    }
+    return "<div class=\"border border-slate-800 rounded-lg p-3 bg-slate-950 space-y-1.5\"><div class=\"flex justify-between items-center gap-2\"><span class=\"font-bold text-white\">" + String(p.title || "").replace(/</g, "&lt;") + "</span><span class=\"text-[10px] px-2 py-0.5 rounded border uppercase font-mono " + badge + "\">" + p.status + "</span></div><div class=\"text-[11px] text-slate-300\">" + String(p.problemDetected || "").replace(/</g, "&lt;") + "</div>" + checksHtml + btns + "</div>";
+  }).join("");
+}
+async function vicRunSandboxProp(idx) {
+  const p = (window._vicImproveProps || [])[idx]; if (!p) return;
+  const res = await executeSecureBridgeCall("agent", "self-improve-sandbox", { id: p._id });
+  if (!res || !res.success) return alert((res && res.message) || "Sandbox run failed");
+  vicScanSelfImprovements();
+}
+async function vicDecideSandboxProp(idx, decision) {
+  const p = (window._vicImproveProps || [])[idx]; if (!p) return;
+  const res = await executeSecureBridgeCall("agent", "self-improve-decide", { id: p._id, decision });
+  if (!res || !res.success) return alert((res && res.message) || "Action failed");
+  if (res.message) alert(res.message);
+  vicScanSelfImprovements();
+}
 async function vicScanAiStaffing() {
   const box = document.getElementById("vicAiStaffingRecsBox");
   if (box) box.innerHTML = "<div class=\"text-slate-400\">Analyzing department workload &amp; AI worker KPIs...</div>";
@@ -26628,5 +26672,5 @@ async function vicApproveExecRec(idx) {
   alert((res && res.message) || "Executed!");
   vicScanAiStaffing();
 }
-document.addEventListener("click", e => { if (e.target && e.target.closest("[data-target-view=\"ai-workforce\"]")) setTimeout(vicScanAiStaffing, 200); });
+document.addEventListener("click", e => { if (e.target && e.target.closest("[data-target-view=\"ai-workforce\"]")) setTimeout(() => { vicScanAiStaffing(); vicScanSelfImprovements(); }, 200); });
 </script>
