@@ -26570,6 +26570,23 @@ async function vicSendAdminDirectEmail() {
   document.getElementById("vicEmailBoxSel").value = "outbound";
   vicLoadAdminEmails(true);
 }
+setInterval(() => {
+  const wf = document.getElementById("view-ai-workforce");
+  if (!wf || wf.classList.contains("hidden") || wf.dataset.namedApplied === "1") return;
+  executeSecureBridgeCall("agent", "agent-ai-list-workers", {}).then(r => {
+    const list = (r && r.workers) || [];
+    if (!list.length) return;
+    wf.dataset.namedApplied = "1";
+    const byId = new Map(list.map(w => [String(w._id), w]));
+    wf.querySelectorAll("[data-worker-id]").forEach(el => {
+      const w = byId.get(el.getAttribute("data-worker-id"));
+      if (w && w.personaName) {
+        const titleEl = el.querySelector(".font-medium, .text-white, span");
+        if (titleEl) titleEl.innerHTML = "<strong>" + w.personaName + "</strong> <span class=\"text-[11px] text-amber-300\">· " + String(w.personality || "").replace(/</g, "&lt;") + "</span><div class=\"text-[10px] text-sky-300\">" + String(w.qualifications || "").replace(/</g, "&lt;") + "</div>";
+      }
+    });
+  });
+}, 2500);
 document.addEventListener("click", e => {
   if (e.target && e.target.closest("[data-target-view=\"outbound-email\"]")) setTimeout(() => vicLoadAdminEmails(false), 150);
   if (e.target && e.target.closest("button") && /Refresh/i.test(e.target.textContent)) setTimeout(() => vicLoadAdminEmails(false), 150);
@@ -26626,7 +26643,7 @@ async function vicScanAiStaffing() {
   if (box) box.innerHTML = "<div class=\"text-slate-400\">Analyzing department workload &amp; AI worker KPIs...</div>";
   const mb = await executeSecureBridgeCall("agent", "admin-email-mailbox", {});
   const sc = document.getElementById("vicSuperExecAiCard");
-  if (sc && mb && mb.isSuperAdmin) sc.classList.remove("hidden");
+  const localSuper = /super|owner/i.test(String(localStorage.getItem("adminRole") || sessionStorage.getItem("adminRole") || "")); if (sc && ((mb && mb.isSuperAdmin) || localSuper)) sc.classList.remove("hidden");
   const res = await executeSecureBridgeCall("agent", "agent-ai-staffing-scan", {});
   const rows = (res && res.recommendations) || [];
   window._vicAiRecs = rows;
