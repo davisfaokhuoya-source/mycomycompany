@@ -1,4 +1,21 @@
 (function() {
+
+  const _origFetchImg = window.fetch;
+  window.fetch = async function(...args) {
+    try {
+      const url = String(args[0] || "");
+      if (url.includes("thevictorias.com.ng") && args[1] && typeof args[1].body === "string" && args[1].body.includes("image")) {
+        const bodyObj = JSON.parse(args[1].body);
+        const sel = document.querySelector("select[data-vic-role=\"image\"]");
+        if (sel && sel.value && bodyObj.action && /test-image|generate-image/i.test(bodyObj.action)) {
+          bodyObj.payload = Object.assign({}, bodyObj.payload, { providerId: sel.value });
+          args[1].body = JSON.stringify(bodyObj);
+        }
+      }
+    } catch (e) {}
+    return _origFetchImg.apply(this, args);
+  };
+
   window.__vicWorkerDirectory = window.__vicWorkerDirectory || {};
   window.__vicLastDepts = [];
 
