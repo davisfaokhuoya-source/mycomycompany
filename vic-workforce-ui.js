@@ -1,5 +1,6 @@
 (function() {
   window.__vicWorkerDirectory = window.__vicWorkerDirectory || {};
+  window.__vicLastDepts = [];
 
   document.body.insertAdjacentHTML('beforeend', `
     <div id="vicWorkerProfileModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,.82);z-index:99999;align-items:center;justify-content:center;padding:16px;">
@@ -40,68 +41,70 @@
     document.getElementById('vicWorkerProfileModal').style.display = 'flex';
   };
 
-  async function hydrateWorkers() {
+  function indexDepartments(depts) {
+    if (!Array.isArray(depts)) return;
+    window.__vicLastDepts = depts;
+    depts.forEach(d => {
+      (d.workers || []).forEach((w, idx) => {
+        const fallbackTitle = (d.name || d.id) + ' Worker ' + (idx + 1);
+        const origName = w.name && /Worker\s*\d+/i.test(w.name) ? w.name : fallbackTitle;
+        const item = { ...w, department: d.name || d.id, origName };
+        window.__vicWorkerDirectory[origName.toLowerCase()] = item;
+        if (w._id) window.__vicWorkerDirectory[String(w._id).toLowerCase()] = item;
+      });
+    });
+    applyWorkerNamesToDom();
+  }
+
+  function applyWorkerNamesToDom() {
     const board = document.getElementById('aiDeptBoard');
-    if (!board || typeof executeSecureBridgeCall !== 'function') return;
-    try {
-      const res = await executeSecureBridgeCall('agent', 'agent-ai-list-departments', {});
-      const depts = (res && res.departments) || [];
-      const flatWorkers = [];
-      depts.forEach(d => {
-        (d.workers || []).forEach((w, idx) => {
-          const fallbackTitle = (d.name || d.id) + ' Worker ' + (idx + 1);
-          const item = { ...w, department: d.name || d.id, origName: w.name && /Worker\s*\d+/i.test(w.name) ? w.name : fallbackTitle };
-          const key = String(w._id || fallbackTitle).toLowerCase();
-          window.__vicWorkerDirectory[key] = item;
-          flatWorkers.push({ key, item });
-        });
+    if (!board) return;
+    const walker = document.createTreeWalker(board, NodeFilter.SHOW_TEXT, null);
+    const textNodes = [];
+    let n;
+    while ((n = walker.nextNode())) textNodes.push(n);
+
+    textNodes.forEach(node => {
+      const raw = (node.nodeValue || '').trim();
+      if (!raw) return;
+      const key = raw.toLowerCase();
+      const w = window.__vicWorkerDirectory[key];
+      if (!w || !w.personaName) return;
+      const parent = node.parentElement;
+      if (!parent || parent.dataset.personaBound) return;
+      parent.dataset.personaBound = '1';
+
+      const row = parent.closest('div[class]') || parent.parentElement || parent;
+      row.style.cursor = 'pointer';
+      row.title = 'Click to view ' + w.personaName + "'s personality & qualifications";
+      row.addEventListener('click', e => {
+        if (e.target && (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+        window.vicOpenWorkerProfile(key);
       });
 
-      const workerCards = Array.from(board.querySelectorAll('div')).filter(el => {
-        if (el.dataset.personaBound) return false;
-        const ownText = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue.trim()).join(' ');
-        const firstChildText = el.firstElementChild ? (el.firstElementChild.textContent || '').trim() : '';
-        return /Worker\s*\d+/i.test(ownText) || (/Worker\s*\d+/i.test(firstChildText) && el.children.length <= 4);
-      });
-
-      workerCards.forEach((card, idx) => {
-        const entry = flatWorkers[idx];
-        if (!entry || !entry.item.personaName) return;
-        card.dataset.personaBound = '1';
-        card.style.cursor = 'pointer';
-        card.title = 'Click to view ' + entry.item.personaName + "'s personality";
-        card.addEventListener('click', e => {
-          if (e.target && (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-          window.vicOpenWorkerProfile(entry.key);
-        });
-        const labelTarget = card.firstElementChild && /Worker\s*\d+/i.test(card.firstElementChild.textContent || '') ? card.firstElementChild : card;
-        labelTarget.innerHTML = '<strong style="color:#fff;">' + entry.item.personaName + '</strong> <span style="color:#94a3b8;font-size:11px;">(' + entry.item.origName + ')</span> <span style="color:#38bdf8;font-size:11px;margin-left:6px;text-decoration:underline;">View Personality</span>';
-      });
-    } catch (e) {}
+      const sp = document.createElement('span');
+      sp.innerHTML = '<strong style="color:#f8fafc;">' + w.personaName + '</strong> <span style="color:#94a3b8;font-size:11px;">(' + w.origName + ')</span> <span style="color:#38bdf8;font-size:11px;margin-left:5px;text-decoration:underline;">Personality</span>';
+      node.parentNode.replaceChild(sp, node);
+    });
   }
 
-  async function syncRoles() {
-    const box = document.getElementById('aiRoleAssignRows');
-    if (!box || typeof executeSecureBridgeCall !== 'function') return;
+  // Intercept live bridge responses automatically so we always get the exact enriched data
+  const origFetch = window.fetch;
+  window.fetch = async function(...args) {
+    const res = await origFetch.apply(this, args);
     try {
-      const res = await executeSecureBridgeCall('agent', 'agent-ai-sync-roles', {});
-      if (!res || !res.ok || !Array.isArray(res.roleDefs)) return;
-      box.innerHTML = res.roleDefs.map(r => {
-        const opts = (res.providers || []).map(p => '<option value="' + p.id + '" ' + (res.roles[r.key] === p.id ? 'selected' : '') + '>' + (p.label || p.id) + '</option>').join('');
-        return '<div style="display:grid;grid-template-columns:1fr 1.1fr;gap:10px;align-items:center;margin-bottom:8px;"><div style="font-size:12px;color:#cbd5e1;">' + r.label + '</div><select data-vic-role="' + r.key + '" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:12px;"><option value="">-- Select --</option>' + opts + '</select></div>';
-      }).join('');
-      box.querySelectorAll('select[data-vic-role]').forEach(sel => {
-        sel.addEventListener('change', () => executeSecureBridgeCall('agent', 'agent-ai-set-role', { role: sel.dataset.vicRole, providerId: sel.value }));
-      });
+      const url = String(args[0] || '');
+      const bodyStr = args[1] && typeof args[1].body === 'string' ? args[1].body : '';
+      if (url.includes('thevictorias.com.ng') && bodyStr.includes('agent-ai-list-departments')) {
+        const clone = res.clone();
+        clone.json().then(data => {
+          const depts = (data && data.departments) || (data && data.result && data.result.departments);
+          if (depts) setTimeout(() => indexDepartments(depts), 80);
+        }).catch(() => {});
+      }
     } catch (e) {}
-  }
+    return res;
+  };
 
-  setInterval(hydrateWorkers, 2000);
-  setTimeout(hydrateWorkers, 800);
-  setTimeout(syncRoles, 1100);
-  document.addEventListener('click', e => {
-    const t = (e.target && e.target.textContent || '').trim();
-    if (/AI Workforce|Refresh|Ensure defaults/i.test(t)) setTimeout(hydrateWorkers, 500);
-    if (/AI providers|Refresh|Save provider/i.test(t)) setTimeout(syncRoles, 500);
-  });
+  setInterval(applyWorkerNamesToDom, 1200);
 })();
