@@ -83,7 +83,7 @@
       });
 
       const sp = document.createElement('span');
-      sp.innerHTML = '<strong style="color:#f8fafc;">' + w.personaName + '</strong> <span style="color:#94a3b8;font-size:11px;">(' + w.origName + ')</span> <span style="color:#38bdf8;font-size:11px;margin-left:5px;text-decoration:underline;">Personality</span>';
+      sp.innerHTML = '<strong style="color:#f8fafc;">' + w.personaName + '</strong> <span style="color:#94a3b8;font-size:11px;">(' + w.origName + ')</span> <span style="color:#38bdf8;font-size:11px;margin-left:5px;margin-right:8px;text-decoration:underline;">Personality</span>';
       node.parentNode.replaceChild(sp, node);
     });
   }
