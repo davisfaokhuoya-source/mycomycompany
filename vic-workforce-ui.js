@@ -33,44 +33,45 @@
     if (!w) return;
     document.getElementById('vicWpDept').textContent = (w.department || 'AI Workforce') + ' Department';
     document.getElementById('vicWpName').textContent = w.personaName || w.name || 'AI Specialist';
-    document.getElementById('vicWpTitle').textContent = (w.name || w.role || 'Specialist') + (w.id ? ' • ' + w.id : '');
+    document.getElementById('vicWpTitle').textContent = (w.role || w.origName || 'Specialist') + (w._id ? ' • ID: ' + w._id : '');
     document.getElementById('vicWpPersonality').textContent = w.personality || 'Analytical, detail-oriented, and proactive autonomous specialist.';
     document.getElementById('vicWpQuals').textContent = Array.isArray(w.qualifications) ? w.qualifications.join(' • ') : (w.qualifications || 'Certified Enterprise Workflow Specialist & SOP Execution');
-    document.getElementById('vicWpStatus').textContent = 'Status: ' + (w.status || 'idle').toUpperCase();
+    document.getElementById('vicWpStatus').textContent = 'Quality Score: ' + (w.qualityScore || 88) + '% • Status: ' + (w.status || 'idle').toUpperCase();
     document.getElementById('vicWorkerProfileModal').style.display = 'flex';
   };
-})();
-(function() {
+
   async function hydrateWorkers() {
     const wf = document.getElementById('view-ai-workforce');
-    const apiCall = window.bridgeCall || window.callBridge || window.api;
-    if (!wf || wf.style.display === 'none' || typeof apiCall !== 'function') return;
+    if (!wf || wf.classList.contains('hidden') || typeof executeSecureBridgeCall !== 'function') return;
     try {
-      const res = await apiCall('agent-ai-list-departments', {});
-      const byTitle = {};
-      ((res && res.departments) || []).forEach(d => {
-        (d.workers || []).forEach(w => {
-          const item = { ...w, department: d.name || d.id };
-          if (w.name) {
-            window.__vicWorkerDirectory[w.name.toLowerCase()] = item;
-            byTitle[w.name.toLowerCase()] = item;
-          }
+      const res = await executeSecureBridgeCall('agent', 'agent-ai-list-departments', {});
+      const depts = (res && res.departments) || [];
+      const ordered = [];
+      depts.forEach(d => {
+        (d.workers || []).forEach((w, idx) => {
+          const fallbackTitle = (d.name || d.id) + ' Worker ' + (idx + 1);
+          const item = { ...w, department: d.name || d.id, origName: fallbackTitle };
+          const key = String(w._id || fallbackTitle).toLowerCase();
+          window.__vicWorkerDirectory[key] = item;
+          window.__vicWorkerDirectory[fallbackTitle.toLowerCase()] = item;
+          ordered.push({ key, fallbackTitle: fallbackTitle.toLowerCase(), item });
         });
       });
-      wf.querySelectorAll('div, li, tr').forEach(el => {
+
+      wf.querySelectorAll('#aiDeptBoard div, #aiDeptBoard li').forEach(el => {
         if (el.children.length > 4 || el.dataset.personaBound) return;
         const txt = (el.textContent || '').trim().toLowerCase();
-        for (const [orig, w] of Object.entries(byTitle)) {
-          if (txt.startsWith(orig) && w.personaName) {
+        for (const entry of ordered) {
+          if (txt.startsWith(entry.fallbackTitle) && entry.item.personaName) {
             el.dataset.personaBound = '1';
             el.style.cursor = 'pointer';
-            el.addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') window.vicOpenWorkerProfile(orig); });
+            el.addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') window.vicOpenWorkerProfile(entry.key); });
             const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
             let n;
             while ((n = walker.nextNode())) {
-              if (n.nodeValue && n.nodeValue.trim().toLowerCase() === orig) {
+              if (n.nodeValue && n.nodeValue.trim().toLowerCase() === entry.fallbackTitle) {
                 const sp = document.createElement('span');
-                sp.innerHTML = '<strong style="color:#fff;">' + w.personaName + '</strong> <span style="color:#94a3b8;font-size:12px;">(' + w.name + ')</span> <span style="color:#38bdf8;font-size:11px;margin-left:6px;text-decoration:underline;">Profile</span>';
+                sp.innerHTML = '<strong style="color:#fff;">' + entry.item.personaName + '</strong> <span style="color:#94a3b8;font-size:11px;">(' + entry.item.origName + ')</span> <span style="color:#38bdf8;font-size:11px;margin-left:6px;text-decoration:underline;">View Personality</span>';
                 n.parentNode.replaceChild(sp, n);
                 break;
               }
@@ -83,22 +84,26 @@
 
   async function syncRoles() {
     const box = document.getElementById('aiRoleAssignRows');
-    const apiCall = window.bridgeCall || window.callBridge || window.api;
-    if (!box || typeof apiCall !== 'function') return;
+    if (!box || typeof executeSecureBridgeCall !== 'function') return;
     try {
-      const res = await apiCall('agent-ai-sync-roles', {});
+      const res = await executeSecureBridgeCall('agent', 'agent-ai-sync-roles', {});
       if (!res || !res.ok || !Array.isArray(res.roleDefs)) return;
       box.innerHTML = res.roleDefs.map(r => {
         const opts = (res.providers || []).map(p => '<option value="' + p.id + '" ' + (res.roles[r.key] === p.id ? 'selected' : '') + '>' + (p.label || p.id) + '</option>').join('');
-        return '<div style="display:grid;grid-template-columns:1fr 1.1fr;gap:10px;align-items:center;margin-bottom:8px;"><div style="font-size:12.5px;color:#cbd5e1;">' + r.label + '</div><select data-vic-role="' + r.key + '" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:7px 10px;font-size:12.5px;"><option value="">-- Select --</option>' + opts + '</select></div>';
+        return '<div style="display:grid;grid-template-columns:1fr 1.1fr;gap:10px;align-items:center;margin-bottom:8px;"><div style="font-size:12px;color:#cbd5e1;">' + r.label + '</div><select data-vic-role="' + r.key + '" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:12px;"><option value="">-- Select --</option>' + opts + '</select></div>';
       }).join('');
       box.querySelectorAll('select[data-vic-role]').forEach(sel => {
-        sel.addEventListener('change', () => apiCall('agent-ai-set-role', { role: sel.dataset.vicRole, providerId: sel.value }));
+        sel.addEventListener('change', () => executeSecureBridgeCall('agent', 'agent-ai-set-role', { role: sel.dataset.vicRole, providerId: sel.value }));
       });
     } catch (e) {}
   }
 
   setInterval(hydrateWorkers, 2500);
-  setTimeout(hydrateWorkers, 900);
-  setTimeout(syncRoles, 1200);
+  setTimeout(hydrateWorkers, 1000);
+  setTimeout(syncRoles, 1300);
+  document.addEventListener('click', e => {
+    const t = (e.target && e.target.textContent || '').trim();
+    if (/AI Workforce|Refresh|Ensure defaults/i.test(t)) setTimeout(hydrateWorkers, 600);
+    if (/AI providers|Refresh|Save provider/i.test(t)) setTimeout(syncRoles, 600);
+  });
 })();
