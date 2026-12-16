@@ -6353,7 +6353,7 @@
                             <div class="grid grid-cols-3 gap-2">
                                 <select id="vicStaffDeptEmail" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white"></select>
                                 <select id="vicStaffDeptVal" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white"><option value="general">General</option><option value="operations">Operations</option><option value="partners">Partners</option><option value="sales">Sales &amp; CRM</option><option value="finance">Finance</option></select>
-                                <button type="button" onclick="vicSaveAdminDept()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3 py-1 rounded text-xs">Assign Dept</button>
+                                <div class="flex gap-1"><button type="button" onclick="vicSaveAdminDept()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-2.5 py-1 rounded text-xs">Assign</button><button type="button" onclick="vicRemoveAdminDept()" class="bg-red-600/80 hover:bg-red-500 text-white font-semibold px-2.5 py-1 rounded text-xs">Remove Dept</button></div>
                             </div>
                             <div id="vicStaffDeptList" class="text-[11px] text-slate-400 space-y-1"></div>
                         </div>
@@ -6425,6 +6425,15 @@
                         <button type="button" onclick="vicLoadAiWorkforce()"
                             class="vic-local-refresh text-xs text-sky-400">Refresh</button>
                     </div>
+                </div>
+                <div id="vicSuperExecAiCard" class="hidden bg-slate-950 border border-amber-500/40 rounded-xl p-4 space-y-3">
+                    <div><h3 class="text-sm font-bold text-amber-400"><i class="fa-solid fa-crown mr-1"></i> Executive Super-Admin AI Assistant (Super Admin Exclusive)</h3><p class="text-[11px] text-slate-400">Command your AI Chief of Staff to audit the system, find/employ or retire AI workers, manage admin departments, or produce Summary + Detailed reports and execute approved actions.</p></div>
+                    <div class="flex flex-wrap gap-2"><input id="vicSuperAiPrompt" type="text" placeholder="e.g. Audit the system, find a new Growth AI employee, or check unread support emails..." class="flex-1 min-w-[240px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" onkeydown="if(event.key==='Enter') vicRunSuperExecAi()" /><button type="button" onclick="vicRunSuperExecAi()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs">Execute / Analyze</button></div>
+                    <div id="vicSuperAiOutput" class="hidden space-y-2 text-xs"></div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between"><h3 class="text-xs font-mono text-amber-400 uppercase">AI Staffing Recommendations (Employ / Fire — Approval Required)</h3><button type="button" onclick="vicScanAiStaffing()" class="text-[11px] bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded">Scan Workforce &amp; Propose</button></div>
+                    <div id="vicAiStaffingRecsBox" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs"></div>
                 </div>
                 <div class="grid grid-cols-1 xl:grid-cols-3 gap-3 flex-1 min-h-0">
                     <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 overflow-auto xl:col-span-2">
@@ -26560,3 +26569,64 @@ setInterval(() => vicLoadAdminEmails(true), 12000);
 </script>
 </body>
 </html>
+<script>
+async function vicRemoveAdminDept() {
+  const email = (document.getElementById("vicStaffDeptEmail") || {}).value;
+  if (!email || !confirm("Remove " + email + " from their assigned department?")) return;
+  const res = await executeSecureBridgeCall("agent", "admin-admin-dept-remove", { email });
+  if (!res || !res.success) return alert((res && res.message) || "Failed");
+  if (typeof vicLoadAdminEmails === "function") vicLoadAdminEmails(true);
+}
+async function vicScanAiStaffing() {
+  const box = document.getElementById("vicAiStaffingRecsBox");
+  if (box) box.innerHTML = "<div class=\"text-slate-400\">Analyzing department workload &amp; AI worker KPIs...</div>";
+  const mb = await executeSecureBridgeCall("agent", "admin-email-mailbox", {});
+  const sc = document.getElementById("vicSuperExecAiCard");
+  if (sc && mb && mb.isSuperAdmin) sc.classList.remove("hidden");
+  const res = await executeSecureBridgeCall("agent", "agent-ai-staffing-scan", {});
+  const rows = (res && res.recommendations) || [];
+  window._vicAiRecs = rows;
+  if (!box) return;
+  if (!rows.length) { box.innerHTML = "<div class=\"text-slate-500\">No pending employ/fire recommendations.</div>"; return; }
+  box.innerHTML = rows.map((r, i) => {
+    const badge = r.actionType === "fire" ? "bg-red-500/20 text-red-300 border-red-500/40" : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+    const controls = r.status === "pending"
+      ? ("<div class=\"flex flex-wrap gap-1.5 pt-2\"><button type=\"button\" onclick=\"vicDecideAiRec(" + i + ", 'approve')\" class=\"px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold\">Approve</button><button type=\"button\" onclick=\"vicEditApproveAiRec(" + i + ")\" class=\"px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-semibold\">Edit then Approve</button><button type=\"button\" onclick=\"vicDecideAiRec(" + i + ", 'reject')\" class=\"px-2.5 py-1 rounded bg-slate-800 hover:bg-red-900/60 text-slate-300 text-[11px]\">Reject</button></div>")
+      : ("<div class=\"text-[11px] uppercase font-mono text-slate-400 pt-1\">Status: " + r.status + "</div>");
+    return "<div class=\"border border-slate-800 rounded-lg p-3 bg-slate-950 space-y-1\"><div class=\"flex justify-between items-center\"><span class=\"font-bold text-white\">" + String(r.candidateName || "").replace(/</g, "&lt;") + "</span><span class=\"text-[10px] px-2 py-0.5 rounded border uppercase font-bold " + badge + "\">" + r.actionType + " · " + r.departmentId + "</span></div><div class=\"text-[11px] text-amber-300\">Personality: " + String(r.personality || "").replace(/</g, "&lt;") + "</div><div class=\"text-[11px] text-sky-300\">Qualifications: " + String(r.qualifications || "").replace(/</g, "&lt;") + "</div><div class=\"text-[11px] text-slate-300\">Reason: " + String(r.reason || "").replace(/</g, "&lt;") + "</div>" + controls + "</div>";
+  }).join("");
+}
+async function vicDecideAiRec(idx, decision, overrides) {
+  const r = (window._vicAiRecs || [])[idx]; if (!r) return;
+  const res = await executeSecureBridgeCall("agent", "agent-ai-staffing-decide", Object.assign({ id: r._id, decision }, overrides || {}));
+  if (!res || !res.success) return alert((res && res.message) || "Action failed");
+  vicScanAiStaffing();
+}
+function vicEditApproveAiRec(idx) {
+  const r = (window._vicAiRecs || [])[idx]; if (!r) return;
+  const candidateName = prompt("Edit AI Worker Name:", r.candidateName || ""); if (candidateName === null) return;
+  const personality = prompt("Edit Personality:", r.personality || ""); if (personality === null) return;
+  const qualifications = prompt("Edit Qualifications:", r.qualifications || ""); if (qualifications === null) return;
+  const departmentId = prompt("Edit Department:", r.departmentId || "delivery"); if (departmentId === null) return;
+  vicDecideAiRec(idx, "edit_approve", { candidateName, personality, qualifications, departmentId });
+}
+async function vicRunSuperExecAi() {
+  const promptText = (document.getElementById("vicSuperAiPrompt") || {}).value.trim();
+  const out = document.getElementById("vicSuperAiOutput");
+  if (!promptText || !out) return;
+  out.classList.remove("hidden");
+  out.innerHTML = "<div class=\"text-amber-300\">Executive AI Assistant analyzing live platform data...</div>";
+  const res = await executeSecureBridgeCall("agent", "super-ai-command", { prompt: promptText });
+  if (!res || !res.success) { out.innerHTML = "<div class=\"text-red-400\">" + ((res && res.message) || "Failed") + "</div>"; return; }
+  const rep = res.report || {}; window._vicExecRecs = rep.recommendations || [];
+  const recsHtml = window._vicExecRecs.map((rc, i) => "<div class=\"border border-amber-500/30 rounded p-2.5 bg-slate-900 flex flex-wrap justify-between items-center gap-2\"><div><div class=\"font-bold text-amber-300\">" + String(rc.title || "").replace(/</g, "&lt;") + "</div><div class=\"text-slate-300\">" + String(rc.reason || "").replace(/</g, "&lt;") + "</div>" + (rc.qualifications ? ("<div class=\"text-sky-300 text-[11px]\">Qualifications: " + String(rc.qualifications).replace(/</g, "&lt;") + "</div>") : "") + "</div><button type=\"button\" onclick=\"vicApproveExecRec(" + i + ")\" class=\"px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px]\">Approve &amp; Execute</button></div>").join("");
+  out.innerHTML = "<div class=\"p-3 rounded bg-slate-950 border border-slate-800 space-y-2\"><div class=\"font-bold text-white\">Executive Summary</div><div class=\"text-slate-300\">" + String(rep.summary || "").replace(/</g, "&lt;") + "</div><div class=\"font-bold text-white pt-1\">Detailed Report</div><div class=\"text-slate-300 whitespace-pre-wrap\">" + String(rep.detailedReport || "").replace(/</g, "&lt;") + "</div>" + (recsHtml ? ("<div class=\"font-bold text-amber-400 pt-1\">Recommended Actions (Click to Execute)</div>" + recsHtml) : "") + "</div>";
+}
+async function vicApproveExecRec(idx) {
+  const rc = (window._vicExecRecs || [])[idx]; if (!rc) return;
+  const res = await executeSecureBridgeCall("agent", "super-ai-execute-rec", { recommendation: rc });
+  alert((res && res.message) || "Executed!");
+  vicScanAiStaffing();
+}
+document.addEventListener("click", e => { if (e.target && e.target.closest("[data-target-view=\"ai-workforce\"]")) setTimeout(vicScanAiStaffing, 200); });
+</script>
