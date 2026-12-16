@@ -26589,10 +26589,12 @@ setInterval(() => {
     if (!list.length) return;
     wf.dataset.namedApplied = "1";
     const byId = new Map(list.map(w => [String(w._id), w]));
+    const rows = Array.from(wf.querySelectorAll("div")).filter(el => el.children.length <= 3 && /Worker\s*\d+/i.test(el.textContent || ""));
+    rows.forEach((el, idx) => { const w = list[idx]; if (w && w.personaName) { el.innerHTML = "<div><strong class=\"text-white\">" + w.personaName + "</strong> <span class=\"text-[11px] text-amber-300\">· " + String(w.personality || "").replace(/</g, "&lt;") + "</span><div class=\"text-[10px] text-sky-300\">" + String(w.qualifications || "").replace(/</g, "&lt;") + "</div></div>"; } });
     wf.querySelectorAll("[data-worker-id]").forEach(el => {
       const w = byId.get(el.getAttribute("data-worker-id"));
       if (w && w.personaName) {
-        const titleEl = el.querySelector(".font-medium, .text-white, span");
+        const titleEl = el;
         if (titleEl) titleEl.innerHTML = "<strong>" + w.personaName + "</strong> <span class=\"text-[11px] text-amber-300\">· " + String(w.personality || "").replace(/</g, "&lt;") + "</span><div class=\"text-[10px] text-sky-300\">" + String(w.qualifications || "").replace(/</g, "&lt;") + "</div>";
       }
     });
@@ -26607,7 +26609,10 @@ setInterval(() => vicLoadAdminEmails(true), 12000);
 </script>
 <script>
 async function vicAutoSyncAiRoles() {
-  const box = document.getElementById("aiRoleAssignRows");
+  const headings = Array.from(document.querySelectorAll("#view-ai-providers h2, #view-ai-providers h3, #view-ai-providers div"));
+  const h = headings.find(el => el.children.length === 0 && /Role assignment/i.test(el.textContent || ""));
+  const card = h ? h.closest(".bg-slate-900, .rounded-xl, .border") : null;
+  const box = document.getElementById("aiRoleAssignRows") || (card && card.querySelector(".space-y-2, .space-y-3, .grid"));
   if (!box) return;
   const [provRes, roleRes] = await Promise.all([
     executeSecureBridgeCall("agent", "agent-ai-list-providers", {}),
@@ -26621,7 +26626,7 @@ async function vicAutoSyncAiRoles() {
   box.innerHTML = catalog.map(c => {
     const cur = map.get(c.role) || "";
     const opts = providers.map(p => "<option value=\"" + p.id + "\"" + (p.id === cur ? " selected" : "") + ">" + (p.label || p.id) + "</option>").join("");
-    return "<div class=\"grid grid-cols-1 sm:grid-cols-2 gap-2 items-center\"><span class=\"text-slate-300\">" + c.label + "</span><select onchange=\"vicSetSingleAiRole('" + c.role + "', this.value)\" class=\"bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white\">" + opts + "</select></div>";
+    return "<div class=\"grid grid-cols-1 sm:grid-cols-2 gap-2 items-center py-0.5\"><span class=\"text-xs text-slate-300\">" + c.label + "</span><select onchange=\"vicSetSingleAiRole('" + c.role + "', this.value)\" class=\"bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white\">" + opts + "</select></div>";
   }).join("");
 }
 async function vicSetSingleAiRole(role, providerId) {
@@ -26630,7 +26635,7 @@ async function vicSetSingleAiRole(role, providerId) {
   if (st) st.textContent = "Auto-updated role [" + role + "] → " + providerId;
 }
 document.addEventListener("click", e => {
-  if (e.target && (e.target.closest("[data-hub=\"aiproviders\"]") || /Save provider/i.test(e.target.textContent || ""))) {
+  if (e.target && (/AI providers/i.test(e.target.textContent || "") || /Save provider/i.test(e.target.textContent || ""))) {
     setTimeout(vicAutoSyncAiRoles, 450);
   }
 });
