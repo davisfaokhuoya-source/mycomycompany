@@ -38,7 +38,7 @@
     const mem = document.getElementById('vicOpsMemoryBox');
     if (!grid) return;
     try {
-      const data = await window.__vicCallOps('ops-architecture-audit');
+      const data = await window.__vicCallOps('agent-ai-architecture-audit');
       if (!data || !Array.isArray(data.nodes)) { grid.innerHTML = "<div style=\"color:#f87171;font-size:12.5px;\">Gateway response: " + JSON.stringify(data) + "</div>"; return; }
       latestNodes = data.nodes;
       const colors = { working: '#10b981', degraded: '#f59e0b', blocked: '#ef4444' };
@@ -100,7 +100,7 @@
       view.insertAdjacentHTML('afterend', `<div id="vicOpsHealthArchitectBox" style="display:none;flex:1;padding:18px 20px;color:#f8fafc;"><div style="background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:18px;"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><div style="font-size:11px;color:#38bdf8;font-weight:700;">AI HEALTH & SANDBOX QA DEPT (DAVID OSEI & SADE ADEWALE)</div><h3 style="margin:2px 0;font-size:17px;">Interactive System Architecture & Pipeline Flowchart (All 16 Modules)</h3></div><div style="display:flex;gap:8px;"><button id="vicScanArchBtn" style="background:#0284c7;border:none;color:#fff;padding:6px 12px;border-radius:7px;font-size:12px;cursor:pointer;">Scan All Functions</button><button id="vicPurge30Btn" style="background:#1e293b;border:1px solid #334155;color:#fbbf24;padding:6px 12px;border-radius:7px;font-size:12px;cursor:pointer;">Summarize & Purge >30d</button></div></div><div id="vicArchFlowGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:14px;">Scanning pipeline...</div><div id="vicOpsMemoryBox" style="margin-top:14px;padding:12px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;font-size:12px;color:#cbd5e1;"></div></div></div>`);
       box = document.getElementById('vicOpsHealthArchitectBox');
       document.getElementById('vicScanArchBtn').onclick = window.__vicLoadOpsChart;
-      document.getElementById('vicPurge30Btn').onclick = async () => { const r = await window.__vicCallOps('ops-purge-30d'); alert('Purged audits: ' + (r.deletedAudits || 0) + ', jobs: ' + (r.deletedJobs || 0) + '. Memory saved!'); window.__vicLoadOpsChart(); };
+      document.getElementById('vicPurge30Btn').onclick = async () => { const r = await window.__vicCallOps('agent-ai-purge-30d'); alert('Purged audits: ' + (r.deletedAudits || 0) + ', jobs: ' + (r.deletedJobs || 0) + '. Memory saved!'); window.__vicLoadOpsChart(); };
     }
 
     if (!monitorVisible && archTabActive) {

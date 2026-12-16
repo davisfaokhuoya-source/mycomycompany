@@ -2,7 +2,7 @@
   async function pulseSystem() {
     if (typeof window.__vicCallOps !== 'function') return;
     try {
-      const res = await window.__vicCallOps('ops-realtime-pulse');
+      const res = await window.__vicCallOps('agent-ai-realtime-pulse');
       if (!res || !res.ok) return;
       const badge = document.getElementById('vicLiveSyncBadge');
       if (badge) {
