@@ -39,7 +39,7 @@
     if (!grid) return;
     try {
       const data = await window.__vicCallOps('ops-architecture-audit');
-      if (!data || !Array.isArray(data.nodes)) return;
+      if (!data || !Array.isArray(data.nodes)) { grid.innerHTML = "<div style=\"color:#f87171;font-size:12.5px;\">Gateway response: " + JSON.stringify(data) + "</div>"; return; }
       latestNodes = data.nodes;
       const colors = { working: '#10b981', degraded: '#f59e0b', blocked: '#ef4444' };
       grid.innerHTML = data.nodes.map(n => `<div onclick="vicOpenArchNode('${n.id}')" style="background:#0f172a;border:1px solid ${colors[n.status] || '#10b981'};border-radius:10px;padding:11px;cursor:pointer;"><div style="font-size:10px;color:#94a3b8;font-weight:700;">${n.stage} • <span style="color:${colors[n.status]}">${n.status.toUpperCase()}</span></div><div style="font-size:13px;font-weight:700;color:#fff;margin:3px 0;">${n.title}</div><div style="font-size:11.5px;color:#cbd5e1;">${n.summary}</div><div style="font-size:10.5px;color:#38bdf8;margin-top:5px;">Click for details ➔</div></div>`).join('');
@@ -53,7 +53,7 @@
 
   function toggleArchSubView(show) {
     archTabActive = show;
-    const view = document.getElementById('view-monitor-overview');
+    const view = document.getElementById('monitorSubOverview') || document.getElementById('view-monitor-overview');
     const box = document.getElementById('vicOpsHealthArchitectBox');
     const tabBtn = document.getElementById('vicArchSubTabBtn');
     if (box) box.style.display = show ? 'block' : 'none';
