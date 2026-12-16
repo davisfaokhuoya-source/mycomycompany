@@ -6431,6 +6431,16 @@
                     <div class="flex flex-wrap gap-2"><input id="vicSuperAiPrompt" type="text" placeholder="e.g. Audit the system, find a new Growth AI employee, or check unread support emails..." class="flex-1 min-w-[240px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" onkeydown="if(event.key==='Enter') vicRunSuperExecAi()" /><button type="button" onclick="vicRunSuperExecAi()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs">Execute / Analyze</button></div>
                     <div id="vicSuperAiOutput" class="hidden space-y-2 text-xs"></div>
                 </div>
+                <div class="bg-slate-900 border border-emerald-500/40 rounded-xl p-3 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-xs font-mono text-emerald-400 uppercase font-bold"><i class="fa-solid fa-heart-pulse mr-1"></i> System Health &amp; Sandbox QA Department</h3>
+                            <p class="text-[11px] text-slate-400">Continuously audits full-system health (DB, Email, Security, AI Workforce) and scores every sandbox upgrade before recommending approval.</p>
+                        </div>
+                        <button type="button" onclick="vicRunSystemHealth()" class="text-[11px] bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 px-2.5 py-1 rounded">Run Full System Health Audit</button>
+                    </div>
+                    <div id="vicSystemHealthBox" class="text-xs text-slate-300"></div>
+                </div>
                 <div class="bg-slate-900 border border-sky-500/40 rounded-xl p-3 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -26604,6 +26614,16 @@ async function vicRemoveAdminDept() {
   if (!res || !res.success) return alert((res && res.message) || "Failed");
   if (typeof vicLoadAdminEmails === "function") vicLoadAdminEmails(true);
 }
+async function vicRunSystemHealth() {
+  const box = document.getElementById("vicSystemHealthBox");
+  if (box) box.innerHTML = "<div class=\"text-slate-400\">Running full-system diagnostic across DB, Email, Security &amp; AI Workforce...</div>";
+  const res = await executeSecureBridgeCall("agent", "system-health-check", {});
+  const rep = res && res.report;
+  if (!box || !rep) return;
+  const badge = rep.overallScore >= 90 ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : "bg-amber-500/20 text-amber-300 border-amber-500/40";
+  const items = (rep.findings || []).map(f => "<div class=\"bg-slate-950 border border-slate-800 rounded p-2\"><div class=\"font-semibold text-white\">" + (f.status === "healthy" ? "🟢" : "🟡") + " " + f.area + "</div><div class=\"text-[11px] text-slate-400\">" + f.detail + "</div></div>").join("");
+  box.innerHTML = "<div class=\"space-y-2\"><div class=\"flex flex-wrap items-center justify-between gap-2\"><span>Auditor: <strong class=\"text-white\">" + rep.auditor + "</strong></span><span class=\"px-2.5 py-0.5 rounded border font-mono text-[11px] font-bold " + badge + "\">SYSTEM HEALTH: " + rep.overallScore + "% (" + rep.grade + ")</span></div><div class=\"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2\">" + items + "</div></div>";
+}
 async function vicScanSelfImprovements() {
   const box = document.getElementById("vicSelfImproveBox");
   if (box) box.innerHTML = "<div class=\"text-slate-400\">Scanning telemetry &amp; loading sandbox proposals...</div>";
@@ -26615,6 +26635,7 @@ async function vicScanSelfImprovements() {
   box.innerHTML = rows.map((p, i) => {
     const sb = p.sandboxReport;
     const badge = p.status === "sandbox_verified" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : (p.status === "promoted" ? "bg-sky-500/20 text-sky-300 border-sky-500/40" : (p.status === "rejected" || p.status === "sandbox_failed" ? "bg-red-500/20 text-red-300 border-red-500/40" : "bg-amber-500/20 text-amber-300 border-amber-500/40"));
+    const verdictHtml = sb && sb.qaVerdict ? ("<div class=\"px-2.5 py-1.5 rounded text-[11px] font-semibold " + (sb.recommendApproval ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" : "bg-red-500/20 text-red-300 border border-red-500/40") + "\">" + String(sb.qaVerdict).replace(/</g, "&lt;") + "</div>") : "";
     const checksHtml = sb && Array.isArray(sb.checks) ? ("<div class=\"bg-slate-950 border border-slate-800 rounded p-2 text-[11px] space-y-0.5\">" + sb.checks.map(c => "<div>" + (c.passed ? "✅" : "❌") + " <strong>" + c.name + ":</strong> " + String(c.detail || "").replace(/</g, "&lt;") + "</div>").join("") + "</div>") : "";
     let btns = "";
     if (p.status === "proposed" || p.status === "sandbox_failed") {
@@ -26622,7 +26643,7 @@ async function vicScanSelfImprovements() {
     } else if (p.status === "sandbox_verified") {
       btns = "<div class=\"flex gap-1.5 pt-1\"><button type=\"button\" onclick=\"vicDecideSandboxProp(" + i + ", 'approve')\" class=\"px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold\">2. Approve &amp; Promote Live</button><button type=\"button\" onclick=\"vicDecideSandboxProp(" + i + ", 'reject')\" class=\"px-2.5 py-1 rounded bg-slate-800 hover:bg-red-900/60 text-slate-300 text-[11px]\">Reject</button></div>";
     }
-    return "<div class=\"border border-slate-800 rounded-lg p-3 bg-slate-950 space-y-1.5\"><div class=\"flex justify-between items-center gap-2\"><span class=\"font-bold text-white\">" + String(p.title || "").replace(/</g, "&lt;") + "</span><span class=\"text-[10px] px-2 py-0.5 rounded border uppercase font-mono " + badge + "\">" + p.status + "</span></div><div class=\"text-[11px] text-slate-300\">" + String(p.problemDetected || "").replace(/</g, "&lt;") + "</div>" + checksHtml + btns + "</div>";
+    return "<div class=\"border border-slate-800 rounded-lg p-3 bg-slate-950 space-y-1.5\"><div class=\"flex justify-between items-center gap-2\"><span class=\"font-bold text-white\">" + String(p.title || "").replace(/</g, "&lt;") + "</span><span class=\"text-[10px] px-2 py-0.5 rounded border uppercase font-mono " + badge + "\">" + p.status + "</span></div><div class=\"text-[11px] text-slate-300\">" + String(p.problemDetected || "").replace(/</g, "&lt;") + "</div>" + verdictHtml + checksHtml + btns + "</div>";
   }).join("");
 }
 async function vicRunSandboxProp(idx) {
@@ -26689,5 +26710,5 @@ async function vicApproveExecRec(idx) {
   alert((res && res.message) || "Executed!");
   vicScanAiStaffing();
 }
-document.addEventListener("click", e => { if (e.target && e.target.closest("[data-target-view=\"ai-workforce\"]")) setTimeout(() => { vicScanAiStaffing(); vicScanSelfImprovements(); }, 200); });
+document.addEventListener("click", e => { if (e.target && e.target.closest("[data-target-view=\"ai-workforce\"]")) setTimeout(() => { vicScanAiStaffing(); vicScanSelfImprovements(); vicRunSystemHealth(); }, 200); });
 </script>
