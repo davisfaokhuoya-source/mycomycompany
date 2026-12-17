@@ -55,7 +55,7 @@
           method: "POST",
           headers: { "Content-Type": "text/plain", ...(token ? { Authorization: "Bearer " + token } : {}) },
           body: JSON.stringify({
-            system: "client",
+            system: "clientportal",
             action: "agent-generate-document-pack",
             payload: {
               clientId,
