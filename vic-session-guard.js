@@ -1,4 +1,16 @@
 (function() {
+
+  const _origAlert = window.alert;
+  window.alert = function(msg) {
+    if (/session expired|please login again|please sign in again/i.test(String(msg || ""))) {
+      if (!isLoginScreenVisible() && hasLiveSession()) {
+        window.vicTriggerSessionExpiryCountdown();
+      }
+      return;
+    }
+    return _origAlert.apply(this, arguments);
+  };
+
   let countdownTimer = null;
   let countdownActive = false;
   let loggedOutState = true;

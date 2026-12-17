@@ -1,5 +1,7 @@
 (function() {
   async function pulseSystem() {
+    const loginEl = document.getElementById("adminLoginOverlay") || document.getElementById("loginModal");
+    if (loginEl && loginEl.offsetParent !== null && !loginEl.classList.contains("hidden")) return;
     if (typeof window.__vicCallOps !== 'function') return;
     try {
       const res = await window.__vicCallOps('agent-ai-realtime-pulse');
