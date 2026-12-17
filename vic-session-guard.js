@@ -41,7 +41,7 @@
     }
     loggedOutState = true;
     document.querySelectorAll("p, div, span").forEach(el => {
-      if (el.children.length === 0 && /session expired|please sign in again|please login again/i.test(el.textContent || "")) {
+      if (el.children.length === 0 && /session expired/i.test(el.textContent || "")) {
         el.textContent = "";
         el.style.display = "none";
       }
