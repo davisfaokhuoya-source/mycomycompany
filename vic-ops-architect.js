@@ -113,16 +113,18 @@
       document.getElementById('vicScanArchBtn').onclick = window.__vicLoadOpsChart;
       document.getElementById('vicForensicBtn').onclick = async () => {
         const mem = document.getElementById('vicOpsMemoryBox');
-        if (mem) mem.innerHTML = "<span style="color:#38bdf8;">Running full forensic check...</span>";
+        if (mem) mem.innerHTML = '<span style="color:#38bdf8;">Running full forensic check...</span>';
         try {
-          const r = await window.__vicCallOps("agent-ai-forensic-check", {});
+          const r = await window.__vicCallOps('agent-ai-forensic-check', {});
           if (r && Array.isArray(r.checks) && mem) {
-            mem.innerHTML = "<strong>Forensic Check: " + r.passed + "/" + r.total + " passed</strong><br>" +
-              r.checks.map(c => (c.ok ? "✅ " : "⚠️ ") + "<strong>" + c.name + "</strong>: " + c.detail).join("<br>");
+            mem.innerHTML = '<strong>Forensic Check: ' + r.passed + '/' + r.total + ' passed</strong><br>' +
+              r.checks.map(c => (c.ok ? '✅ ' : '⚠️ ') + '<strong>' + c.name + '</strong>: ' + c.detail).join('<br>');
           } else if (mem) {
-            mem.innerHTML = "<span style="color:#f87171;">Forensic response: " + JSON.stringify(r) + "</span>";
+            mem.innerHTML = '<span style="color:#f87171;">Forensic response: ' + JSON.stringify(r) + '</span>';
           }
-        } catch (e) { if (mem) mem.innerHTML = "<span style="color:#f87171;">" + e.message + "</span>"; }
+        } catch (e) {
+          if (mem) mem.innerHTML = '<span style="color:#f87171;">' + e.message + '</span>';
+        }
       };
       document.getElementById('vicPurge30Btn').onclick = async () => { const r = await window.__vicCallOps('agent-ai-purge-30d'); alert('Purged audits: ' + (r.deletedAudits || 0) + ', jobs: ' + (r.deletedJobs || 0) + '. Memory saved!'); window.__vicLoadOpsChart(); };
     }
