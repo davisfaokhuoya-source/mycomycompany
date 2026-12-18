@@ -1,19 +1,40 @@
 (function() {
-  // Restore any panels previously moved into view-leads-matrix back to #hub-career so Client work tabs never disappear
-  function restoreCareerPanels() {
-    const careerBody = document.querySelector("#hub-career .overflow-y-auto")?.parentElement || document.getElementById("hub-career");
-    if (!careerBody) return;
-    ["view-career-campaigns", "view-career-supportive-tasks", "view-career-ai-autopilot", "view-career-vic-email-create"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el && el.dataset.vicStepPanel === "1") {
-        delete el.dataset.vicStepPanel;
-        el.style.display = "";
-        careerBody.appendChild(el);
-      }
-    });
+  let lockedHub = "";
+  let lockedView = "";
+  let lockUntil = 0;
+
+  // Enforce the exact clicked sub-view for 1.5s after any adminGo click so late async callbacks cannot blank it out
+  function enforceLockedView() {
+    if (!lockedView || Date.now() > lockUntil) return;
+    const viewEl = document.getElementById("view-" + lockedView);
+    if (!viewEl) return;
+    const parentHub = viewEl.closest("[id^='hub-']");
+    if (parentHub) {
+      document.querySelectorAll("[id^='hub-']").forEach(h => {
+        const isTarget = h.id === parentHub.id;
+        h.classList.toggle("hidden", !isTarget);
+        if (isTarget) h.style.display = "flex";
+      });
+      parentHub.querySelectorAll("[id^='view-']").forEach(v => {
+        const isTarget = v.id === "view-" + lockedView;
+        v.classList.toggle("hidden", !isTarget);
+        v.style.display = isTarget ? "flex" : "none";
+      });
+    }
   }
 
-  // Automatically encode attached files on Broadcast Configuration form submissions
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest("[data-target-view]");
+    if (!btn) return;
+    lockedHub = btn.getAttribute("data-hub") || "";
+    lockedView = btn.getAttribute("data-target-view") || "";
+    lockUntil = Date.now() + 1800;
+    setTimeout(enforceLockedView, 40);
+    setTimeout(enforceLockedView, 180);
+    setTimeout(enforceLockedView, 500);
+  }, true);
+
+  // Encode attached files on Broadcast Configuration form submissions
   const origFetch = window.fetch;
   window.fetch = async function(...args) {
     try {
@@ -39,6 +60,4 @@
     } catch (_) {}
     return origFetch.apply(this, args);
   };
-
-  setInterval(restoreCareerPanels, 500);
 })();
