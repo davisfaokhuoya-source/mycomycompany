@@ -10,9 +10,9 @@
   ];
 
   async function mountWebhookPanel() {
-    const anchor = document.getElementById("vicOpsArchitectCard") || document.querySelector("#view-settings, #hub-settings, main");
+    const anchor = document.getElementById("view-platform-secrets") || document.querySelector("[data-view=\"platform-secrets\"]");
     if (!anchor || document.getElementById("vicWebhookVaultCard")) return;
-    anchor.insertAdjacentHTML("afterend", `
+    anchor.insertAdjacentHTML("beforeend", `
       <div id="vicWebhookVaultCard" style="background:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:18px;margin:16px 0;color:#f8fafc;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
