@@ -26637,30 +26637,51 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 <script src="./vic-crm-sync.js?v=1"></script>
 <script id="vic-bridge-fixes">
 (function(){
+  // 1. Ensure #modalGenerateDocument always closes cleanly & resets state
   document.addEventListener("click", function(e) {
-    var modal = document.getElementById("generateDocumentModal");
+    var modal = document.getElementById("modalGenerateDocument");
     if (!modal) return;
-    if (e.target === modal || e.target.closest("#generateDocumentModal button[onclick*=closeGenerateDocumentModal], #generateDocumentModal .fa-xmark, #generateDocumentModal .fa-times")) {
+    if (e.target === modal || e.target.closest("#modalGenerateDocument button[onclick*=closeGenerateDocumentModal], #modalGenerateDocument .fa-xmark, #modalGenerateDocument .fa-times")) {
       window.DOC_STUDIO_SPEC = null;
       window.DOC_STUDIO_TABLE_STATE = {};
       modal.classList.add("hidden");
-      modal.style.display = "none";
     }
   }, true);
-  var _origOpen = window.openGenerateDocumentModal;
-  if (typeof _origOpen === "function") {
-    window.openGenerateDocumentModal = function(spec) {
-      var modal = document.getElementById("generateDocumentModal");
-      if (modal) { modal.style.display = ""; modal.classList.remove("hidden"); }
-      return _origOpen.apply(this, arguments);
+
+  // 2. Make Delete Client name check whitespace & case-insensitive
+  if (typeof window.submitDeleteClient === "function") {
+    var _origDel = window.submitDeleteClient;
+    window.submitDeleteClient = async function() {
+      if (window.DELETE_CLIENT_TARGET && window.DELETE_CLIENT_TARGET.companyName) {
+        var inp = document.getElementById("deleteClientConfirmInput");
+        if (inp && inp.value.trim().toLowerCase() === String(window.DELETE_CLIENT_TARGET.companyName).trim().toLowerCase()) {
+          inp.value = window.DELETE_CLIENT_TARGET.companyName;
+        }
+      }
+      return _origDel.apply(this, arguments);
     };
   }
+
+  // 3. Ensure adminGo unhides #hub-client & loads Document Studio catalog when needed
   var _origGo = window.adminGo;
   if (typeof _origGo === "function") {
     window.adminGo = function(hub, view) {
       var res = _origGo.apply(this, arguments);
       if (hub === "client" || view === "client-submitted") {
-        setTimeout(function() { if (typeof window.loadClientSubmittedProjects === "function") window.loadClientSubmittedProjects(); }, 80);
+        var hc = document.getElementById("hub-client");
+        if (hc) hc.classList.remove("hidden");
+        setTimeout(function() { if (typeof window.loadClientSubmittedProjects === "function") window.loadClientSubmittedProjects(); }, 60);
+      }
+      if (view === "agent-doc-studio" || (Array.isArray(window.DOC_STUDIO_CATALOG) && window.DOC_STUDIO_CATALOG.length === 0)) {
+        setTimeout(async function() {
+          if (typeof executeSecureBridgeCall === "function") {
+            var cat = await executeSecureBridgeCall("agent", "agent-list-catalog-documents", {});
+            if (cat && Array.isArray(cat.documentTypes) && cat.documentTypes.length) {
+              window.DOC_STUDIO_CATALOG = cat.documentTypes;
+              if (typeof window.renderDocStudioCatalog === "function") window.renderDocStudioCatalog();
+            }
+          }
+        }, 80);
       }
       return res;
     };
