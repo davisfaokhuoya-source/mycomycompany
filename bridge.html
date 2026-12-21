@@ -26635,6 +26635,38 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 });
 </script>
 <script src="./vic-crm-sync.js?v=1"></script>
+<script id="vic-bridge-fixes">
+(function(){
+  document.addEventListener("click", function(e) {
+    var modal = document.getElementById("generateDocumentModal");
+    if (!modal) return;
+    if (e.target === modal || e.target.closest("#generateDocumentModal button[onclick*=closeGenerateDocumentModal], #generateDocumentModal .fa-xmark, #generateDocumentModal .fa-times")) {
+      window.DOC_STUDIO_SPEC = null;
+      window.DOC_STUDIO_TABLE_STATE = {};
+      modal.classList.add("hidden");
+      modal.style.display = "none";
+    }
+  }, true);
+  var _origOpen = window.openGenerateDocumentModal;
+  if (typeof _origOpen === "function") {
+    window.openGenerateDocumentModal = function(spec) {
+      var modal = document.getElementById("generateDocumentModal");
+      if (modal) { modal.style.display = ""; modal.classList.remove("hidden"); }
+      return _origOpen.apply(this, arguments);
+    };
+  }
+  var _origGo = window.adminGo;
+  if (typeof _origGo === "function") {
+    window.adminGo = function(hub, view) {
+      var res = _origGo.apply(this, arguments);
+      if (hub === "client" || view === "client-submitted") {
+        setTimeout(function() { if (typeof window.loadClientSubmittedProjects === "function") window.loadClientSubmittedProjects(); }, 80);
+      }
+      return res;
+    };
+  }
+})();
+</script>
 </body>
 </html>
 <script>
