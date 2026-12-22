@@ -13675,6 +13675,73 @@ window.__VIC_FLAGS = Object.assign({
 })();
 </script>
 
+<script id="vic-client-profile-ui">
+(function(){
+  function injectClientProfile() {
+    var view = document.getElementById("view-integ-about");
+    if (!view || document.getElementById("vicClientProfileCard")) return;
+    var card = document.createElement("div");
+    card.id = "vicClientProfileCard";
+    card.className = "bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3 mb-4";
+    card.innerHTML =
+      '<div class="flex items-center justify-between"><h3 class="text-sm font-bold text-white">Company & Contact Profile</h3><span class="text-[10px] text-slate-500">Assigned email is locked</span></div>' +
+      '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">' +
+      '<div><label class="text-[10px] text-slate-400 block mb-1">Assigned Email (Locked)</label><input id="vicClientEmailLocked" type="email" readonly disabled class="w-full bg-slate-900/60 border border-slate-800 rounded-lg px-3 py-2 text-slate-400 cursor-not-allowed" /></div>' +
+      '<div><label class="text-[10px] text-slate-400 block mb-1">Company / Business Name</label><input id="vicClientCompanyInput" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" /></div>' +
+      '<div><label class="text-[10px] text-slate-400 block mb-1">Primary Contact Name</label><input id="vicClientContactInput" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" /></div>' +
+      '<div><label class="text-[10px] text-slate-400 block mb-1">Phone Number</label><input id="vicClientPhoneInput" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" /></div>' +
+      '<div><label class="text-[10px] text-slate-400 block mb-1">Industry</label><input id="vicClientIndustryInput" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" /></div>' +
+      '<div><label class="text-[10px] text-slate-400 block mb-1">Website</label><input id="vicClientWebsiteInput" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" /></div>' +
+      '<div class="md:col-span-2"><label class="text-[10px] text-slate-400 block mb-1">Business Address</label><input id="vicClientAddressInput" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" /></div>' +
+      '</div>' +
+      '<div class="flex items-center gap-2 pt-1"><button id="vicSaveClientProfileBtn" type="button" class="text-xs px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-semibold">Save Profile</button><span id="vicClientProfileHint" class="text-[11px] text-slate-400"></span></div>';
+
+    var container = view.querySelector(".space-y-4") || view;
+    container.insertBefore(card, container.firstChild);
+
+    async function callApi(action, payload) {
+      if (typeof window.clientPortalCall === "function") return window.clientPortalCall(action, payload);
+      if (typeof window.executeClientCall === "function") return window.executeClientCall(action, payload);
+      var tok = localStorage.getItem("clientToken") || localStorage.getItem("vic_client_token") || sessionStorage.getItem("clientToken") || "";
+      var base = window.API_BASE || window.VICTORIAS_API_BASE || "https://onrender.com";
+      var res = await fetch(base + "/v1/client", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+        body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+      });
+      return res.json();
+    }
+
+    document.getElementById("vicSaveClientProfileBtn").onclick = async function() {
+      var hint = document.getElementById("vicClientProfileHint");
+      hint.textContent = "Saving...";
+      var r = await callApi("clientPortalUpdateProfile", {
+        companyName: document.getElementById("vicClientCompanyInput").value,
+        contactName: document.getElementById("vicClientContactInput").value,
+        phone: document.getElementById("vicClientPhoneInput").value,
+        industry: document.getElementById("vicClientIndustryInput").value,
+        website: document.getElementById("vicClientWebsiteInput").value,
+        address: document.getElementById("vicClientAddressInput").value
+      });
+      hint.textContent = (r && r.message) || (r && r.success ? "Saved!" : "Save failed");
+    };
+
+    setTimeout(async function() {
+      var r = await callApi("clientPortalGetProfile", {}).catch(function(){ return null; });
+      if (r && r.success && r.profile) {
+        document.getElementById("vicClientEmailLocked").value = r.profile.assignedEmail || "";
+        document.getElementById("vicClientCompanyInput").value = r.profile.companyName || "";
+        document.getElementById("vicClientContactInput").value = r.profile.contactName || "";
+        document.getElementById("vicClientPhoneInput").value = r.profile.phone || "";
+        document.getElementById("vicClientIndustryInput").value = r.profile.industry || "";
+        document.getElementById("vicClientWebsiteInput").value = r.profile.website || "";
+        document.getElementById("vicClientAddressInput").value = r.profile.address || "";
+      }
+    }, 500);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", injectClientProfile); else injectClientProfile();
+})();
+</script>
 </body>
 
 </html>

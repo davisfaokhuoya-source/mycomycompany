@@ -23603,6 +23603,84 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 })();
 </script>
 
+<script id="vic-leads-and-profile-ui">
+(function(){
+  function injectAiLeads() {
+    var hub = document.getElementById("hub-agent");
+    if (!hub || document.getElementById("vicAiLeadsBar")) return;
+    var target = hub.querySelector(".flex-1.flex.flex-col") || hub;
+    var bar = document.createElement("div");
+    bar.id = "vicAiLeadsBar";
+    bar.className = "mx-4 mt-3 mb-1 p-3 rounded-xl bg-slate-900/90 border border-emerald-800/50 flex flex-wrap items-center gap-2 shrink-0";
+    bar.innerHTML =
+      '<span class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Lead Finder</span>' +
+      '<input id="vicAiLeadQueryInput" type="text" placeholder="e.g. Fintech & Logistics CEOs in Lagos, Nigeria" class="flex-1 min-w-[220px] bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:border-emerald-500 outline-none" />' +
+      '<button id="vicAiFindLeadsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow"><i class="fa-solid fa-magnifying-glass"></i> AI Find Leads</button>' +
+      '<span id="vicAiLeadStatus" class="text-[11px] text-slate-400"></span>';
+    target.insertBefore(bar, target.firstChild);
+
+    document.getElementById("vicAiFindLeadsBtn").onclick = async function() {
+      var btn = this, st = document.getElementById("vicAiLeadStatus");
+      var q = (document.getElementById("vicAiLeadQueryInput").value || "").trim() || "B2B Technology & Operations companies in Nigeria";
+      btn.disabled = true;
+      st.textContent = "Searching & enriching leads with AI...";
+      try {
+        var cid = window.SELECTED_CLIENT_ID || (document.getElementById("docStudioClientId") || {}).value || "CLT-VICTORIAS-SELF";
+        var res = await window.executeSecureBridgeCall("agent", "agent-ai-find-leads", { query: q, clientId: cid });
+        if (res && res.success) {
+          st.textContent = "Saved " + (res.count || (res.leads && res.leads.length) || 0) + " leads!";
+          if (typeof window.showToast === "function") window.showToast("AI found & saved " + (res.count || 0) + " leads.", "success");
+          if (typeof window.loadLeadsMatrix === "function") window.loadLeadsMatrix();
+        } else {
+          st.textContent = (res && res.message) || "Lead search failed";
+          if (typeof window.showToast === "function") window.showToast(st.textContent, "error");
+        }
+      } catch (e) { st.textContent = e.message; }
+      finally { btn.disabled = false; }
+    };
+  }
+
+  function injectStaffProfile() {
+    var view = document.getElementById("view-staff-access");
+    if (!view || document.getElementById("vicStaffProfileCard")) return;
+    var card = document.createElement("div");
+    card.id = "vicStaffProfileCard";
+    card.className = "bg-slate-900 border border-slate-800 rounded-xl p-4 mb-3";
+    card.innerHTML =
+      '<div class="flex items-center justify-between mb-2"><h3 class="text-sm font-semibold text-sky-400">My Staff Profile</h3><span class="text-[10px] text-slate-500">Assigned email cannot be changed</span></div>' +
+      '<div class="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">' +
+      '<div><label class="text-[10px] text-slate-400 block mb-1">Assigned Email (Locked)</label><input id="vicStaffEmailLocked" type="email" readonly disabled class="w-full bg-slate-950/60 border border-slate-800 rounded px-2.5 py-1.5 text-slate-400 cursor-not-allowed" /></div>' +
+      '<div><label class="text-[10px] text-slate-400 block mb-1">Full Name</label><input id="vicStaffNameInput" type="text" placeholder="Your full name" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>' +
+      '<div><label class="text-[10px] text-slate-400 block mb-1">Phone</label><input id="vicStaffPhoneInput" type="text" placeholder="+234..." class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>' +
+      '<div class="flex items-end gap-2"><div class="flex-1"><label class="text-[10px] text-slate-400 block mb-1">Department</label><input id="vicStaffDeptInput" type="text" placeholder="Operations" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>' +
+      '<button id="vicSaveStaffProfileBtn" type="button" class="px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold">Save</button></div>' +
+      '</div>';
+    view.insertBefore(card, view.children[1] || view.firstChild);
+
+    document.getElementById("vicSaveStaffProfileBtn").onclick = async function() {
+      var r = await window.executeSecureBridgeCall("agent", "staff-update-profile", {
+        name: document.getElementById("vicStaffNameInput").value,
+        phone: document.getElementById("vicStaffPhoneInput").value,
+        department: document.getElementById("vicStaffDeptInput").value
+      });
+      if (typeof window.showToast === "function") window.showToast((r && r.message) || (r && r.success ? "Profile saved" : "Save failed"), r && r.success ? "success" : "error");
+    };
+    setTimeout(async function() {
+      if (typeof window.executeSecureBridgeCall !== "function") return;
+      var r = await window.executeSecureBridgeCall("agent", "staff-get-profile", {});
+      if (r && r.success && r.profile) {
+        document.getElementById("vicStaffEmailLocked").value = r.profile.email || "";
+        document.getElementById("vicStaffNameInput").value = r.profile.name || "";
+        document.getElementById("vicStaffPhoneInput").value = r.profile.phone || "";
+        document.getElementById("vicStaffDeptInput").value = r.profile.department || "";
+      }
+    }, 450);
+  }
+
+  function run() { injectAiLeads(); injectStaffProfile(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
+})();
+</script>
 </body>
 </html>
 <script>
