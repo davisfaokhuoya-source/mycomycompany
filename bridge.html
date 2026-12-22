@@ -26688,6 +26688,36 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   }
 })();
 </script>
+
+<script id="vic-docurl-normalize">
+(function () {
+  // Normalize document-generation API responses so UI always finds a link
+  function pickUrl(res) {
+    if (!res) return "";
+    return res.docUrl || res.DocURL || res.url || res.fileUrl ||
+      (res.fileId ? (res.publicBaseUrl || "") + "/v1/files/" + res.fileId : "") || "";
+  }
+  var _orig = window.executeSecureBridgeCall;
+  if (typeof _orig !== "function") return;
+  window.executeSecureBridgeCall = async function (system, action, payload) {
+    var res = await _orig.apply(this, arguments);
+    if (res && (action === "agent-catalog-document" || action === "agent-test-doc-creation" || action === "agent-generate-document-pack")) {
+      var u = pickUrl(res);
+      if (u) {
+        res.url = res.url || u;
+        res.docUrl = res.docUrl || u;
+        res.fileUrl = res.fileUrl || u;
+        if (!res.fileId && res.approvalId) res.fileId = res.fileId;
+      }
+      if (res.success && u && typeof showToast === "function") {
+        // soft hint; existing success toast still runs in callers
+      }
+    }
+    return res;
+  };
+})();
+</script>
+
 </body>
 </html>
 <script>
