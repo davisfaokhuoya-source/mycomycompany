@@ -982,6 +982,16 @@ window.__VIC_FLAGS = Object.assign({
 }, window.__VIC_FLAGS || {});
 </script>
 
+
+
+
+<style id="vic-clean-ui">
+#hub-client.vic-open { display: flex !important; visibility: visible !important; }
+#hub-client.vic-open.hidden { display: flex !important; }
+#view-client-submitted.vic-open { display: flex !important; }
+.vic-gone-legacy { display: none !important; }
+</style>
+
 </head>
 
 <body class="bg-slate-950 text-slate-200 min-h-screen">
@@ -5463,7 +5473,7 @@ window.__VIC_FLAGS = Object.assign({
 
         function openClientDoc(docId, docUrl, fileId) {
             var url = (docUrl || '').trim();
-            if (!url && fileId) url = 'https://drive.google.com/file/d/' + fileId + '/view';
+            if (!url && fileId) url = 'https://' + fileId + '/view';
             if (url) {
                 try { window.open(url, '_blank'); return; } catch (_) { }
             }
@@ -8658,14 +8668,14 @@ window.__VIC_FLAGS = Object.assign({
                 // Prefer real DOCX via Drive preview when we have a file
                 if (url || fileId) {
                     const embed = fileId
-                        ? ('https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/preview')
+                        ? ('https://' + encodeURIComponent(fileId) + '/preview')
                         : url.replace('/view', '/preview');
                     if (frame) {
                         frame.src = embed;
                         frame.classList.remove('hidden');
                     }
                     if (openLink) {
-                        openLink.href = url || ('https://drive.google.com/file/d/' + fileId + '/view');
+                        openLink.href = url || ('https://' + fileId + '/view');
                         openLink.classList.remove('hidden');
                     }
                     if (mockEl) {
@@ -10056,7 +10066,7 @@ window.__VIC_FLAGS = Object.assign({
                             FileID: fid2,
                             url: url2,
                             previewUrl: url2,
-                            openUrl: fid2 ? ("https://drive.google.com/file/d/" + fid2 + "/view?usp=sharing") : url2,
+                            openUrl: fid2 ? ("https://" + fid2 + "/view?usp=sharing") : url2,
                             assetType: "image"
                         });
                     }
@@ -10084,9 +10094,9 @@ window.__VIC_FLAGS = Object.assign({
                     var thumb = m.previewUrl || "";
                     if (fid && !isVid) {
                         thumb = "https://drive.google.com/thumbnail?id=" + encodeURIComponent(fid) + "&sz=w400";
-                        openUrl = openUrl || ("https://drive.google.com/file/d/" + fid + "/view?usp=sharing");
+                        openUrl = openUrl || ("https://" + fid + "/view?usp=sharing");
                     } else if (fid && isVid) {
-                        openUrl = openUrl || ("https://drive.google.com/file/d/" + fid + "/view?usp=sharing");
+                        openUrl = openUrl || ("https://" + fid + "/view?usp=sharing");
                         thumb = thumb || openUrl;
                     }
                     if (!thumb) thumb = openUrl || m.url || "";
@@ -12834,8 +12844,8 @@ window.__VIC_FLAGS = Object.assign({
   "phase2.fw_primary_ps_fallback": true,
   "phase2.sku_source_of_truth": true,
   "phase2.entitlement_ledger": true,
-  "billing.renew": true,
-  "billing.purchaseAddon": true,
+  "billing.renew": false,
+  "billing.purchaseAddon": false,
   "sku.ops_lite": true,
   "sku.ops_grow": true,
   "sku.ops_firm": true,
@@ -13019,10 +13029,10 @@ window.__VIC_FLAGS = Object.assign({
   /** Guard client purchase paths — aligns with existing clientGuardPurchase idea */
   global.vicGuardSkuPurchase = function (codeOrId, surface) {
     surface = surface || "purchase";
-    if (surface === "renew" && global.vicFlag && !global.vicFlag("billing.renew", true)) {
+    if (surface === "renew" && global.vicFlag && !global.vicFlag("billing.renew", false)) {
       return { ok: false, message: "Pay-as-you-go renewals are not currently available." };
     }
-    if (surface === "purchaseAddon" && global.vicFlag && !global.vicFlag("billing.purchaseAddon", true)) {
+    if (surface === "purchaseAddon" && global.vicFlag && !global.vicFlag("billing.purchaseAddon", false)) {
       return { ok: false, message: "Add-on purchases are not currently available." };
     }
     if (codeOrId && !global.vicSkuAvailable(codeOrId)) {
@@ -13563,6 +13573,108 @@ window.__VIC_FLAGS = Object.assign({
 <script src="./vic-client-mailbox.js?v=2"></script>
 <script src="./vic-client-pack.js?v=1"></script>
 <script src="./vic-client-realtime.js?v=1"></script>
+
+<script id="vic-clean-programme">
+(function () {
+  // Feature kills: no add-on / renew purchase path
+  window.__VIC_FLAGS = Object.assign({}, window.__VIC_FLAGS || {}, {
+    "billing.purchaseAddon": false,
+    "billing.renew": false
+  });
+  if (typeof window.vicFlag === "function") {
+    var _f = window.vicFlag;
+    window.vicFlag = function (k, d) {
+      if (k === "billing.purchaseAddon" || k === "billing.renew") return false;
+      return _f.apply(this, arguments);
+    };
+  }
+
+  function openClientServiceCenter() {
+    document.querySelectorAll('section[id^="hub-"]').forEach(function (s) {
+      if (s.id !== "hub-client") { s.classList.add("hidden"); s.style.display = "none"; }
+    });
+    var hc = document.getElementById("hub-client");
+    if (!hc) return;
+    hc.classList.remove("hidden");
+    hc.classList.add("vic-open");
+    hc.style.display = "flex";
+    var p = hc.parentElement;
+    while (p && p !== document.body) {
+      p.classList.remove("hidden");
+      if (getComputedStyle(p).display === "none") p.style.display = "flex";
+      p = p.parentElement;
+    }
+    var body = document.getElementById("hub-client-body");
+    if (body) { body.classList.remove("hidden"); body.style.display = "flex"; }
+    document.querySelectorAll('#hub-client [id^="view-"]').forEach(function (v) {
+      if (v.id !== "view-client-submitted") { v.classList.add("hidden"); v.style.display = "none"; }
+    });
+    var vcs = document.getElementById("view-client-submitted");
+    if (vcs) {
+      vcs.classList.remove("hidden");
+      vcs.classList.add("vic-open");
+      vcs.style.display = "flex";
+    }
+    if (typeof window.loadClientSubmittedProjects === "function") {
+      setTimeout(function () { window.loadClientSubmittedProjects(); }, 60);
+    }
+  }
+  window.openClientServiceCenter = openClientServiceCenter;
+
+  document.addEventListener("click", function (e) {
+    var t = e.target && e.target.closest && e.target.closest(
+      '[data-hub="client"], [data-target-view="client-submitted"]'
+    );
+    if (t) setTimeout(openClientServiceCenter, 30);
+  }, true);
+
+  if (typeof window.adminGo === "function" && !window.adminGo.__vicClean) {
+    var go = window.adminGo;
+    window.adminGo = function (hub, view) {
+      var r = go.apply(this, arguments);
+      if (hub === "client" || view === "client-submitted") setTimeout(openClientServiceCenter, 30);
+      return r;
+    };
+    window.adminGo.__vicClean = true;
+  }
+
+  // Normalize doc URLs from API
+  if (typeof window.executeSecureBridgeCall === "function" && !window.executeSecureBridgeCall.__vicClean) {
+    var call = window.executeSecureBridgeCall;
+    window.executeSecureBridgeCall = async function (system, action, payload) {
+      var res = await call.apply(this, arguments);
+      if (res && /catalog-document|test-doc-creation|document-pack/i.test(String(action || ""))) {
+        var u = res.docUrl || res.DocURL || res.url || res.fileUrl || "";
+        if (u) { res.url = res.url || u; res.docUrl = res.docUrl || u; }
+      }
+      return res;
+    };
+    window.executeSecureBridgeCall.__vicClean = true;
+  }
+
+  window.vicAiFindLeads = async function (query, clientId) {
+    var q = query || prompt("ICP / industry / city for lead search:");
+    if (!q) return;
+    var res = await window.executeSecureBridgeCall("agent", "agent-ai-find-leads", {
+      query: q, clientId: clientId || window.SELECTED_CLIENT_ID || ""
+    });
+    alert((res && res.success) ? ("Saved " + (res.count || 0) + " leads") : ((res && res.message) || "Failed"));
+    return res;
+  };
+
+  // Mark leftover add-on/tier labels as gone
+  setTimeout(function () {
+    document.querySelectorAll("button, a, span, div").forEach(function (el) {
+      if (el.children && el.children.length > 3) return;
+      var t = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (/^(add-?ons?|managed plans?|tier catalogue|purchase add-?on)$/i.test(t)) {
+        (el.closest("button, a, li, div") || el).classList.add("vic-gone-legacy");
+      }
+    });
+  }, 1200);
+})();
+</script>
+
 </body>
 
 </html>
