@@ -26876,6 +26876,142 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 </script>
+
+<style id="vic-payg-and-fixes-css">
+  [data-hub="pricing"], [data-target-view="payg-pricing"],
+  button[onclick*="adminGo('pricing')"], button[onclick*="addon"],
+  #modalAddAddon, #addonCartLinePreview,
+  #regEngagementType, #regAddonsSelect, #editEngagementType, #editAddonsSelect { display: none !important; }
+</style>
+<script id="vic-all-ui-fixes">
+(function(){
+  function stripAddonFormFields() {
+    document.querySelectorAll("label, p, div, select").forEach(function(el) {
+      if (el.children.length === 0 || el.tagName === "LABEL" || el.tagName === "SELECT") {
+        var t = (el.textContent || "").trim();
+        if (/^(ENGAGEMENT TYPE|Add-ons at registration|Selected add-ons are attached|Full platform. Add-ons optional)/i.test(t) ||
+            (el.id && /addon|engagement/i.test(el.id))) {
+          var box = el.closest("div");
+          if (box && box.parentElement && box.parentElement.tagName === "FORM") box.style.display = "none";
+          else el.style.display = "none";
+        }
+      }
+    });
+  }
+
+  function unlockStuckButtons() {
+    document.querySelectorAll("button[disabled]").forEach(function(b) {
+      if (b.id === "vicStaffEmailLocked" || b.id === "vicClientEmailLocked") return;
+      var txt = (b.textContent || "").trim();
+      if (/loading/i.test(txt) || !b.closest(".modal:not(.hidden), [role='dialog']:not(.hidden)")) {
+        b.disabled = false;
+        if (/loading/i.test(txt) && b.dataset.origLabel) b.innerHTML = b.dataset.origLabel;
+      }
+    });
+  }
+  document.addEventListener("click", function(e) {
+    var b = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (b && !/loading/i.test(b.textContent || "") && !b.dataset.origLabel) b.dataset.origLabel = b.innerHTML;
+    if (b && (/close|cancel|×|✕/i.test(b.textContent || "") || b.querySelector(".fa-xmark, .fa-times"))) setTimeout(unlockStuckButtons, 80);
+  }, true);
+
+  function openClientServiceCenterFixed() {
+    document.querySelectorAll('[data-target-view="client-submitted"], [data-hub="client"]').forEach(function(el) {
+      if (/loading/i.test(el.textContent || "")) el.innerHTML = '<i class="fa-solid fa-headset w-4 text-center"></i> <span>Client service center</span>';
+    });
+    var bc = document.getElementById("admin-breadcrumb") || document.querySelector("[data-breadcrumb]");
+    if (bc && /loading/i.test(bc.textContent || "")) bc.textContent = "Clients > Client service center";
+
+    document.querySelectorAll('section[id^="hub-"]').forEach(function(s) {
+      if (s.id !== "hub-client") { s.classList.add("hidden"); s.style.display = "none"; }
+    });
+    var hc = document.getElementById("hub-client");
+    if (hc) {
+      hc.classList.remove("hidden");
+      hc.style.display = "flex";
+      hc.querySelectorAll(".hidden").forEach(function(child) {
+        if (!child.id || child.id.includes("client-submitted") || child.id.includes("hub-client")) {
+          child.classList.remove("hidden");
+          if (getComputedStyle(child).display === "none") child.style.display = "flex";
+        }
+      });
+    }
+    var vcs = document.getElementById("view-client-submitted");
+    if (vcs) { vcs.classList.remove("hidden"); vcs.style.display = "flex"; }
+    setTimeout(function() { if (typeof window.loadClientSubmittedProjects === "function") window.loadClientSubmittedProjects(); }, 60);
+  }
+  document.addEventListener("click", function(e) {
+    var nav = e.target && e.target.closest ? e.target.closest('[data-hub="client"], [data-target-view="client-submitted"]') : null;
+    if (nav) setTimeout(openClientServiceCenterFixed, 40);
+  }, true);
+
+  var _origEdit = window.openAgentClientEditModal || window.editAgentClient;
+  window.openAgentClientEditModal = async function(clientId) {
+    var cid = String(clientId || "").trim();
+    if (!cid) { unlockStuckButtons(); return; }
+    window.SELECTED_CLIENT_ID = cid;
+    try {
+      var res = await window.executeSecureBridgeCall("agent", "agent-get-client", { clientId: cid, ClientID: cid });
+      var c = (res && (res.client || res.data)) || {};
+      if (typeof _origEdit === "function") { try { await _origEdit(cid); } catch (_) {} }
+      var map = {
+        editClientId: cid,
+        editClientCompanyName: c.CompanyName || c.companyName || "",
+        editCompanyName: c.CompanyName || c.companyName || "",
+        editClientEmail: c.ContactEmail || c.contactEmail || "",
+        editContactEmail: c.ContactEmail || c.contactEmail || "",
+        editClientPhone: c.ContactPhone || c.contactPhone || "",
+        editContactPhone: c.ContactPhone || c.contactPhone || "",
+        editClientIndustry: c.Industry || c.industry || "",
+        editIndustry: c.Industry || c.industry || "",
+        editClientWebsite: c.Website || c.website || "",
+        editWebsite: c.Website || c.website || "",
+        editClientCountry: c.Country || c.country || "Nigeria",
+        editCountry: c.Country || c.country || "Nigeria",
+        editClientAbout: c.BusinessAbout || c.businessAbout || "",
+        editBusinessAbout: c.BusinessAbout || c.businessAbout || ""
+      };
+      Object.keys(map).forEach(function(id) { var el = document.getElementById(id); if (el) el.value = map[id]; });
+      var modal = document.getElementById("modalEditAgentClient") || document.getElementById("editAgentClientModal");
+      if (modal) { modal.classList.remove("hidden"); modal.style.display = "flex"; }
+    } finally { setTimeout(unlockStuckButtons, 60); }
+  };
+  window.editAgentClient = window.openAgentClientEditModal;
+
+  window.openClientFileBrowser = async function(clientId, folder) {
+    var cid = String(clientId || window.SELECTED_CLIENT_ID || "").trim();
+    if (!cid) { if (typeof window.showToast === "function") window.showToast("Please select a client first.", "error"); return; }
+    window.SELECTED_CLIENT_ID = cid;
+    var modal = document.getElementById("modalClientFileBrowser") || document.getElementById("clientDriveBrowserModal") ||
+                Array.from(document.querySelectorAll("div")).find(function(d) { return d.textContent && d.textContent.includes("Client Drive File Browser") && d.classList.contains("fixed"); });
+    if (modal) { modal.classList.remove("hidden"); modal.style.display = "flex"; }
+    var tbody = (modal && modal.querySelector("tbody")) || document.getElementById("clientDriveFilesTbody");
+    if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-xs text-slate-400">Loading files...</td></tr>';
+    var res = await window.executeSecureBridgeCall("agent", "agent-get-client-folder", { clientId: cid, folder: folder || "root" });
+    var files = (res && (res.files || res.items || res.data)) || [];
+    if (tbody) {
+      tbody.innerHTML = !files.length
+        ? '<tr><td colspan="5" class="py-4 text-center text-xs text-slate-500">No files found in this directory for ' + cid + '.</td></tr>'
+        : files.map(function(f) {
+            return '<tr class="border-b border-slate-800/70 text-xs"><td class="py-2 px-3 text-white font-medium">' + (f.name || f.fileName || f.fileId) + '</td><td class="py-2 px-3 text-slate-400">' + (f.type || "document") + '</td><td class="py-2 px-3 text-slate-400">' + (f.createdBy || "AI Agent") + '</td><td class="py-2 px-3 text-slate-400">' + String(f.createdAt || "").slice(0, 10) + '</td><td class="py-2 px-3"><a href="' + (f.url || f.docUrl || "#") + '" target="_blank" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px]">Open / Download</a></td></tr>';
+          }).join("");
+    }
+    if (modal) {
+      modal.querySelectorAll("button").forEach(function(tabBtn) {
+        var lbl = (tabBtn.textContent || "").trim();
+        if (/Root Folder|Proposals|Compliance|Industry|Progress/i.test(lbl) && !tabBtn.dataset.vicFolderBound) {
+          tabBtn.dataset.vicFolderBound = "1";
+          tabBtn.onclick = function() { window.openClientFileBrowser(cid, lbl); };
+        }
+      });
+    }
+  };
+  window.openAgentDriveBrowserForClient = window.openClientFileBrowser;
+
+  function boot() { stripAddonFormFields(); setTimeout(stripAddonFormFields, 800); setInterval(unlockStuckButtons, 2500); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
+</script>
 </body>
 </html>
 <script>
