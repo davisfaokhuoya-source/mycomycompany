@@ -27012,6 +27012,84 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
 </script>
+
+<script id="vic-csc-lock-and-edit-btn">
+(function(){
+  // 1. Keep Client Service Center locked visible after async adminGo completes
+  var _cscLockTimer = null;
+  function forceShowClientServiceCenter() {
+    document.querySelectorAll('section[id^="hub-"]').forEach(function(s) {
+      if (s.id !== "hub-client") { s.classList.add("hidden"); s.style.display = "none"; }
+    });
+    var hc = document.getElementById("hub-client");
+    if (hc) {
+      hc.classList.remove("hidden");
+      hc.style.display = "flex";
+      hc.querySelectorAll('[id*="client-submitted"], #hub-client-body').forEach(function(c) {
+        c.classList.remove("hidden");
+        if (getComputedStyle(c).display === "none") c.style.display = "flex";
+      });
+    }
+    var vcs = document.getElementById("view-client-submitted");
+    if (vcs) { vcs.classList.remove("hidden"); vcs.style.display = "flex"; }
+    var bc = document.getElementById("admin-breadcrumb") || document.querySelector("[data-breadcrumb]");
+    if (bc) bc.textContent = "Clients > Client service center";
+    document.querySelectorAll('[data-target-view="client-submitted"]').forEach(function(el) {
+      if (/loading/i.test(el.textContent || "")) el.innerHTML = '<i class="fa-solid fa-headset w-4 text-center"></i> <span>Client service center</span>';
+    });
+  }
+
+  document.addEventListener("click", function(e) {
+    var nav = e.target && e.target.closest ? e.target.closest('[data-hub="client"], [data-target-view="client-submitted"]') : null;
+    if (!nav) return;
+    clearInterval(_cscLockTimer);
+    var ticks = 0;
+    forceShowClientServiceCenter();
+    _cscLockTimer = setInterval(function() {
+      forceShowClientServiceCenter();
+      if (++ticks >= 12) clearInterval(_cscLockTimer);
+    }, 100);
+    setTimeout(function() {
+      if (typeof window.loadClientSubmittedProjects === "function") window.loadClientSubmittedProjects();
+    }, 120);
+  }, true);
+
+  // 2. Add visible "Edit" button next to "Files" on every Client Registry row & hide "master / The Victorias"
+  function decorateClientRows() {
+    document.querySelectorAll("table tbody tr").forEach(function(tr) {
+      var cells = tr.querySelectorAll("td");
+      if (cells.length < 5) return;
+      var cid = (cells[0].textContent || "").trim();
+      var cname = (cells[1].textContent || "").trim();
+      if (/^master$/i.test(cid) || /^the victorias$/i.test(cname)) {
+        tr.style.display = "none";
+        return;
+      }
+      if (!cid.startsWith("CLT-")) return;
+      var actionCell = cells[cells.length - 1];
+      if (!actionCell || actionCell.querySelector(".vic-row-edit-btn")) return;
+      var editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "vic-row-edit-btn px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold mr-1";
+      editBtn.textContent = "Edit";
+      editBtn.onclick = function(ev) {
+        ev.stopPropagation();
+        if (typeof window.openAgentClientEditModal === "function") window.openAgentClientEditModal(cid);
+      };
+      var filesBtn = actionCell.querySelector("button");
+      if (filesBtn) actionCell.insertBefore(editBtn, filesBtn);
+      else actionCell.prepend(editBtn);
+    });
+  }
+
+  var obs = new MutationObserver(function() { decorateClientRows(); });
+  function initObs() {
+    decorateClientRows();
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initObs); else initObs();
+})();
+</script>
 </body>
 </html>
 <script>
