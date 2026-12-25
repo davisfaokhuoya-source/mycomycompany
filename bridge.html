@@ -27129,6 +27129,80 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
+
+<script id="vic-silent-online-usage-patch">
+(function(){
+  window.loadAgentOnlineUsage = async function(forceRebuild) {
+    var tbody = document.getElementById("agentOnlineUsageTableBody");
+    if (!tbody || typeof window.executeSecureBridgeCall !== "function") return;
+
+    var clientsRes = await window.executeSecureBridgeCall("agent", "agent-get-clients", {});
+    var clients = (clientsRes && clientsRes.data) || [];
+    var ids = clients.map(function(c) { return c.ClientID || c.clientId; }).filter(Boolean);
+
+    var presRes = ids.length
+      ? await window.executeSecureBridgeCall("agent", "agent-presence-list", { clientIds: ids })
+      : { presence: {} };
+    var presence = (presRes && presRes.presence) || {};
+
+    var onlineCount = 0;
+    var existingRows = tbody.querySelectorAll("tr[data-online-cid]");
+    var canPatchInPlace = !forceRebuild && existingRows.length === clients.length && clients.length > 0 &&
+      clients.every(function(c, idx) { return existingRows[idx].getAttribute("data-online-cid") === String(c.ClientID || c.clientId); });
+
+    if (canPatchInPlace) {
+      clients.forEach(function(c, idx) {
+        var cid = String(c.ClientID || c.clientId);
+        var p = presence[cid];
+        var isOnline = !!(p && (!p.offline));
+        if (isOnline) onlineCount++;
+        var tr = existingRows[idx];
+        var statusHtml = isOnline
+          ? '<span class="inline-flex items-center gap-1.5 text-emerald-400"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500 inline-block animate-pulse"></span>Online</span>'
+          : '<span class="text-slate-600">Offline</span>';
+        var stCell = tr.querySelector("[data-col='status']");
+        if (stCell && stCell.innerHTML !== statusHtml) stCell.innerHTML = statusHtml;
+
+        var vals = {
+          hours: String(c.HoursUsed || 0),
+          emails: String(c.EmailsUsed || 0),
+          proposals: String(c.ProposalsUsed || 0),
+          docs: String(c.DocumentsUsed || 0),
+          seen: (p && p.ts) ? (typeof window.fmtDate === "function" ? window.fmtDate(p.ts) : String(p.ts)) : "—"
+        };
+        Object.keys(vals).forEach(function(k) {
+          var cell = tr.querySelector("[data-col='" + k + "']");
+          if (cell && cell.textContent !== vals[k]) cell.textContent = vals[k];
+        });
+      });
+    } else {
+      tbody.innerHTML = clients.map(function(c) {
+        var cid = String(c.ClientID || c.clientId || "");
+        var p = presence[cid];
+        var isOnline = !!(p && (!p.offline));
+        if (isOnline) onlineCount++;
+        var seenTxt = (p && p.ts) ? (typeof window.fmtDate === "function" ? window.fmtDate(p.ts) : String(p.ts)) : "—";
+        return '<tr data-online-cid="' + cid + '">' +
+          '<td class="p-3" data-col="status">' + (isOnline
+            ? '<span class="inline-flex items-center gap-1.5 text-emerald-400"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500 inline-block animate-pulse"></span>Online</span>'
+            : '<span class="text-slate-600">Offline</span>') + '</td>' +
+          '<td class="p-3 text-white font-medium">' + (c.CompanyName || c.companyName || cid) + '</td>' +
+          '<td class="p-3 font-mono" data-col="hours">' + (c.HoursUsed || 0) + '</td>' +
+          '<td class="p-3 font-mono" data-col="emails">' + (c.EmailsUsed || 0) + '</td>' +
+          '<td class="p-3 font-mono" data-col="proposals">' + (c.ProposalsUsed || 0) + '</td>' +
+          '<td class="p-3 font-mono" data-col="docs">' + (c.DocumentsUsed || 0) + '</td>' +
+          '<td class="p-3 text-slate-500" data-col="seen">' + seenTxt + '</td>' +
+          '<td class="p-3 text-center"><button onclick="openChatForClient(\'' + cid + '\')" class="text-xs px-2 py-1 bg-emerald-900 hover:bg-emerald-800 rounded text-emerald-200">Chat</button></td>' +
+        '</tr>';
+      }).join("") || '<tr><td colspan="8" class="p-4 text-center text-xs text-slate-500">No clients yet.</td></tr>';
+    }
+
+    var badgeEl = document.getElementById("onlineCountBadge");
+    var badgeTxt = onlineCount + " online";
+    if (badgeEl && badgeEl.textContent !== badgeTxt) badgeEl.textContent = badgeTxt;
+  };
+})();
+</script>
 </body>
 </html>
 <script>
