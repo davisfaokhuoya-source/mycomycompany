@@ -27203,6 +27203,109 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   };
 })();
 </script>
+
+<script id="vic-studio-format-and-bg-queue">
+(function(){
+  function injectFormatSelector() {
+    var langSel = document.getElementById("genDocOutputLanguage");
+    if (!langSel || document.getElementById("genDocOutputFormat")) return;
+    var wrap = langSel.closest("div");
+    if (!wrap) return;
+    var fmtBox = document.createElement("div");
+    fmtBox.className = "flex flex-col gap-1 px-0 mt-2";
+    fmtBox.innerHTML =
+      '<label class="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">Output File Format</label>' +
+      '<select id="genDocOutputFormat" class="bg-slate-950 border border-slate-700 text-slate-100 text-sm rounded-lg px-3 py-2">' +
+        '<option value="docx">Word Document (.docx)</option>' +
+        '<option value="pdf">PDF Document (.pdf)</option>' +
+        '<option value="pptx">PowerPoint Presentation (.pptx)</option>' +
+      '</select>' +
+      '<p class="text-[10px] text-slate-500">Switch freely between Word (.docx), PDF (.pdf), or PowerPoint (.pptx).</p>';
+    wrap.parentNode.insertBefore(fmtBox, wrap.nextSibling);
+  }
+
+  function getBgTracker() {
+    var box = document.getElementById("vicBgDocJobsBanner");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "vicBgDocJobsBanner";
+      box.className = "fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-auto";
+      document.body.appendChild(box);
+    }
+    return box;
+  }
+
+  function addBgJobPill(jobLabel) {
+    var box = getBgTracker();
+    var pill = document.createElement("div");
+    pill.className = "bg-slate-900/95 border border-emerald-700/70 text-slate-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
+    pill.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-emerald-400"></i><div class="flex-1"><div class="font-semibold text-emerald-300">Generating in background…</div><div class="text-[11px] text-slate-400">' + jobLabel + ' (you can service other clients)</div></div>';
+    box.appendChild(pill);
+    return pill;
+  }
+
+  // Intercept executeSecureBridgeCall for agent-catalog-document so format is always attached and modal closes immediately
+  function hookBridgeCall() {
+    if (typeof window.executeSecureBridgeCall !== "function" || window.executeSecureBridgeCall.__vicBgHooked) return;
+    var origCall = window.executeSecureBridgeCall;
+    window.executeSecureBridgeCall = function(hub, action, payload) {
+      if (action === "agent-catalog-document") {
+        var fmtEl = document.getElementById("genDocOutputFormat");
+        var fmt = (fmtEl && fmtEl.value) || (payload && payload.format) || "docx";
+        var p = Object.assign({}, payload || {}, { format: fmt, outputFormat: fmt });
+        if (p.fields) p.fields = Object.assign({}, p.fields, { format: fmt });
+
+        var titleEl = document.getElementById("genDocTitle");
+        var subEl = document.getElementById("genDocSubtitle");
+        var label = ((titleEl && titleEl.textContent) || p.docId || "Document") + " [" + fmt.toUpperCase() + "]";
+        if (subEl && subEl.textContent) label += " — " + subEl.textContent;
+
+        // Close modal immediately and unlock submit button so admin can keep working
+        if (typeof window.closeGenerateDocumentModal === "function") window.closeGenerateDocumentModal();
+        var modal = document.getElementById("modalGenerateDocument");
+        if (modal) {
+          modal.classList.add("hidden");
+          modal.querySelectorAll("button").forEach(function(b) {
+            b.disabled = false;
+            if (/loading/i.test(b.textContent || "")) b.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate';
+          });
+        }
+
+        var pill = addBgJobPill(label);
+        return origCall.call(this, hub, action, p).then(function(res) {
+          if (res && res.success) {
+            var url = res.url || res.docUrl || res.DocURL || "";
+            pill.className = "bg-emerald-950/95 border border-emerald-500 text-emerald-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
+            pill.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i><div class="flex-1"><div class="font-semibold">Ready: ' + label + '</div><div class="text-[11px] text-emerald-300 mt-0.5">' +
+              (url ? '<a href="' + url + '" target="_blank" class="underline font-semibold">Download file</a> · ' : '') +
+              'Queued in Pending Approvals</div></div><button onclick="this.parentElement.remove()" class="text-emerald-300 hover:text-white font-bold px-1">&times;</button>';
+            if (typeof window.showToast === "function") window.showToast("Generated " + label + "!", "success");
+            if (typeof window.loadAgentApprovals === "function") window.loadAgentApprovals();
+            setTimeout(function() { if (pill && pill.parentElement) pill.remove(); }, 18000);
+          } else {
+            pill.className = "bg-red-950/95 border border-red-600 text-red-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
+            pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i><div class="flex-1"><div class="font-semibold">Failed: ' + label + '</div><div class="text-[11px] text-red-300">' + ((res && res.message) || "Generation error") + '</div></div><button onclick="this.parentElement.remove()" class="text-red-300 hover:text-white font-bold px-1">&times;</button>';
+            if (typeof window.showToast === "function") window.showToast((res && res.message) || "Document generation failed", "error");
+          }
+          return res;
+        }).catch(function(err) {
+          if (pill && pill.parentElement) pill.remove();
+          throw err;
+        });
+      }
+      return origCall.apply(this, arguments);
+    };
+    window.executeSecureBridgeCall.__vicBgHooked = true;
+  }
+
+  function init() {
+    injectFormatSelector();
+    hookBridgeCall();
+    setTimeout(hookBridgeCall, 600);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>
 </body>
 </html>
 <script>
