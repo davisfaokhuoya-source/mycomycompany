@@ -3474,7 +3474,7 @@
                                 <option value="agent-clients" selected>Client Registry</option>
                                 <option value="agent-online">Users Online &amp; Usage</option>
                                 <option value="agent-access-control">Access &amp; Credentials</option>
-                                <option value="agent-va-clients">VA Clients</option>
+                                
 
                             </select>
                         </div>
@@ -27304,6 +27304,88 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
     setTimeout(hookBridgeCall, 600);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>
+
+<style id="vic-va-exact-hide">
+  option[value="agent-va-clients"], [data-target-view="agent-va-clients"], #view-agent-va-clients { display: none !important; }
+</style>
+<script id="vic-exact-ids-patch">
+(function(){
+  // 1. Remove agent-va-clients completely
+  function removeAgentVaClients() {
+    document.querySelectorAll('option[value="agent-va-clients"], [data-target-view="agent-va-clients"], #view-agent-va-clients').forEach(function(el) {
+      el.remove();
+    });
+  }
+
+  // 2. Intercept #generateDocumentForm submit so modal closes immediately & runs in background
+  document.addEventListener("submit", function(e) {
+    if (!e.target || e.target.id !== "generateDocumentForm") return;
+    setTimeout(function() {
+      var modal = document.getElementById("modalGenerateDocument");
+      if (modal) {
+        modal.classList.add("hidden");
+        modal.querySelectorAll("button").forEach(function(b) {
+          b.disabled = false;
+          if (/loading/i.test(b.textContent || "")) b.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate';
+        });
+      }
+    }, 30);
+  }, true);
+
+  // 3. Wire row Edit button directly to openAgentEditClientInfoModal(cid) & auto-populate all fields
+  window.openAgentClientEditModal = async function(clientId) {
+    var cid = String(clientId || "").trim();
+    if (!cid) return;
+    window.SELECTED_CLIENT_ID = cid;
+    if (typeof window.openAgentEditClientInfoModal === "function") {
+      try { await window.openAgentEditClientInfoModal(cid); } catch (_) {}
+    }
+    var res = await window.executeSecureBridgeCall("agent", "agent-get-client", { clientId: cid, ClientID: cid });
+    var c = (res && (res.client || res.data)) || {};
+    var modal = document.getElementById("modalAgentEditClientInfo") || (document.getElementById("agentEditClientInfoForm") || {}).closest(".fixed");
+    if (modal) {
+      modal.classList.remove("hidden");
+      modal.style.display = "flex";
+    }
+    var fields = {
+      editClientInfoId: cid,
+      editClientCompanyName: c.CompanyName || c.companyName || "",
+      editClientContactName: c.ContactName || c.contactName || "",
+      editClientContactEmail: c.ContactEmail || c.contactEmail || "",
+      editClientEmail: c.ContactEmail || c.contactEmail || "",
+      editClientContactPhone: c.ContactPhone || c.contactPhone || "",
+      editClientPhone: c.ContactPhone || c.contactPhone || "",
+      editClientIndustry: c.Industry || c.industry || "",
+      editClientWebsite: c.Website || c.website || "",
+      editClientCountry: c.Country || c.country || "Nigeria",
+      editClientBusinessAbout: c.BusinessAbout || c.businessAbout || "",
+      editClientAbout: c.BusinessAbout || c.businessAbout || ""
+    };
+    Object.keys(fields).forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.value = fields[id];
+    });
+  };
+
+  function bindEditButtons() {
+    removeAgentVaClients();
+    document.querySelectorAll(".vic-row-edit-btn").forEach(function(btn) {
+      if (btn.dataset.vicExactBound) return;
+      btn.dataset.vicExactBound = "1";
+      var tr = btn.closest("tr");
+      var cid = tr && tr.querySelector("td") ? tr.querySelector("td").textContent.trim() : "";
+      btn.onclick = function(ev) {
+        ev.stopPropagation();
+        window.openAgentClientEditModal(cid);
+      };
+    });
+  }
+
+  var obs = new MutationObserver(bindEditButtons);
+  function start() { bindEditButtons(); obs.observe(document.body, { childList: true, subtree: true }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
 </body>
