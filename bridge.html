@@ -27090,6 +27090,45 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initObs); else initObs();
 })();
 </script>
+
+<style id="vic-va-and-ai-clean-css">
+  #vicAiLeadsBar, #view-va-clients, [data-target-view="va-clients"], option[value="va-clients"] { display: none !important; }
+</style>
+<script id="vic-va-and-edit-guard">
+(function(){
+  function cleanDom() {
+    var bar = document.getElementById("vicAiLeadsBar");
+    if (bar) bar.remove();
+    document.querySelectorAll('option[value="va-clients"], [data-target-view="va-clients"]').forEach(function(el) { el.remove(); });
+    var vaView = document.getElementById("view-va-clients");
+    if (vaView) vaView.remove();
+
+    document.querySelectorAll("table tbody tr").forEach(function(tr) {
+      var cells = tr.querySelectorAll("td");
+      if (cells.length < 5) return;
+      var cid = (cells[0].textContent || "").trim();
+      var cname = (cells[1].textContent || "").trim();
+      if (/^master$/i.test(cid) || /^the victorias$/i.test(cname)) { tr.remove(); return; }
+      if (!cid.startsWith("CLT-")) return;
+      var actionCell = cells[cells.length - 1];
+      if (!actionCell || actionCell.querySelector(".vic-row-edit-btn")) return;
+      var editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "vic-row-edit-btn px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold mr-1";
+      editBtn.textContent = "Edit";
+      editBtn.onclick = function(ev) {
+        ev.stopPropagation();
+        if (typeof window.openAgentClientEditModal === "function") window.openAgentClientEditModal(cid);
+      };
+      var filesBtn = actionCell.querySelector("button");
+      if (filesBtn) actionCell.insertBefore(editBtn, filesBtn); else actionCell.prepend(editBtn);
+    });
+  }
+  var mo = new MutationObserver(cleanDom);
+  function start() { cleanDom(); mo.observe(document.body, { childList: true, subtree: true }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
 </body>
 </html>
 <script>
