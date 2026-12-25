@@ -27388,6 +27388,55 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
+
+<style id="vic-hide-inline-edit">
+  .vic-row-edit-btn { display: none !important; }
+</style>
+<script id="vic-edit-in-dropdown">
+(function(){
+  function injectEditIntoMoreMenu() {
+    document.querySelectorAll("table tbody tr").forEach(function(tr) {
+      var cells = tr.querySelectorAll("td");
+      if (cells.length < 5) return;
+      var cid = (cells[0].textContent || "").trim();
+      if (!cid.startsWith("CLT-")) return;
+      var actionCell = cells[cells.length - 1];
+      if (!actionCell) return;
+
+      // Remove standalone inline Edit button if present
+      var inlineBtn = actionCell.querySelector(".vic-row-edit-btn");
+      if (inlineBtn) inlineBtn.remove();
+
+      // Find the dropdown menu container inside the row's More menu
+      var menu = actionCell.querySelector("div.absolute, div[class*='dropdown'], ul") ||
+                 Array.from(actionCell.querySelectorAll("div")).find(function(d) {
+                   return d.textContent && d.textContent.includes("Portal") && d.textContent.includes("Deactivate");
+                 });
+      if (!menu || menu.querySelector(".vic-dropdown-edit-item")) return;
+
+      var item = document.createElement("button");
+      item.type = "button";
+      item.className = "vic-dropdown-edit-item w-full text-left px-3 py-2 text-xs text-sky-400 hover:bg-slate-800 flex items-center gap-2 border-b border-slate-800/80 font-medium";
+      item.innerHTML = '<i class="fa-solid fa-pen-to-square w-3.5 text-center"></i> <span>Edit Client</span>';
+      item.onclick = function(ev) {
+        ev.stopPropagation();
+        menu.classList.add("hidden");
+        if (typeof window.openAgentClientEditModal === "function") {
+          window.openAgentClientEditModal(cid);
+        }
+      };
+      menu.insertBefore(item, menu.firstChild);
+    });
+  }
+
+  var obs = new MutationObserver(injectEditIntoMoreMenu);
+  function start() {
+    injectEditIntoMoreMenu();
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
 </body>
 </html>
 <script>
