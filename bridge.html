@@ -27437,6 +27437,108 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
+
+<script id="vic-submit-generate-doc-bg">
+(function(){
+  function installBgSubmit() {
+    window.submitGenerateDocument = async function(event) {
+      if (event && event.preventDefault) event.preventDefault();
+      var sel = document.getElementById("docStudioClientId");
+      var clientId = (sel && sel.value) || window.SELECTED_CLIENT_ID || "";
+      if (!clientId && sel && sel.options) {
+        for (var i = 0; i < sel.options.length; i++) {
+          if (sel.options[i].value && sel.options[i].value.startsWith("CLT-")) {
+            clientId = sel.options[i].value;
+            sel.value = clientId;
+            break;
+          }
+        }
+      }
+      var spec = window.DOC_STUDIO_SPEC || (typeof DOC_STUDIO_SPEC !== "undefined" ? DOC_STUDIO_SPEC : null);
+      if (!clientId) {
+        if (typeof showToast === "function") showToast("Please select a client in Document Studio first.", "error");
+        return;
+      }
+      if (!spec) {
+        if (typeof showToast === "function") showToast("Document specification not loaded. Re-open the document card.", "error");
+        return;
+      }
+
+      var fields = {};
+      var tblState = window.DOC_STUDIO_TABLE_STATE || (typeof DOC_STUDIO_TABLE_STATE !== "undefined" ? DOC_STUDIO_TABLE_STATE : {});
+      (spec.fields || []).forEach(function(fd) {
+        if (fd.type === "table") {
+          fields[fd.key] = tblState[fd.key] ? tblState[fd.key].rows : [];
+        } else {
+          var inp = document.getElementById("genField_" + fd.key);
+          fields[fd.key] = inp ? inp.value : "";
+        }
+      });
+
+      var lang = (document.getElementById("genDocOutputLanguage") || {}).value || "en";
+      var fmt = (document.getElementById("genDocOutputFormat") || {}).value || "docx";
+      fields.outputLanguage = lang;
+      fields.language = lang;
+      fields.format = fmt;
+
+      var label = (spec.label || spec.id) + " [" + fmt.toUpperCase() + "]";
+
+      // Close modal immediately & reset button so admin can keep servicing other clients
+      if (typeof closeGenerateDocumentModal === "function") closeGenerateDocumentModal();
+      var modal = document.getElementById("modalGenerateDocument");
+      if (modal) {
+        modal.classList.add("hidden");
+        modal.querySelectorAll("button").forEach(function(b) {
+          b.disabled = false;
+          if (/generating|loading/i.test(b.textContent || "")) b.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate';
+        });
+      }
+
+      var box = document.getElementById("vicBgDocJobsBanner");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "vicBgDocJobsBanner";
+        box.className = "fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-sm";
+        document.body.appendChild(box);
+      }
+      var pill = document.createElement("div");
+      pill.className = "bg-slate-900/95 border border-emerald-700/70 text-slate-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
+      pill.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-emerald-400"></i><div class="flex-1"><div class="font-semibold text-emerald-300">Generating in background…</div><div class="text-[11px] text-slate-400">' + label + ' — you can continue working on other clients</div></div>';
+      box.appendChild(pill);
+
+      try {
+        var res = await executeSecureBridgeCall("agent", "agent-catalog-document", {
+          clientId: clientId,
+          docId: spec.id,
+          format: fmt,
+          outputFormat: fmt,
+          fields: fields
+        });
+        if (res && res.success) {
+          var url = res.url || res.docUrl || res.DocURL || "";
+          pill.className = "bg-emerald-950/95 border border-emerald-500 text-emerald-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
+          pill.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i><div class="flex-1"><div class="font-semibold">Ready: ' + label + '</div><div class="text-[11px] text-emerald-300 mt-0.5">' +
+            (url ? '<a href="' + url + '" target="_blank" class="underline font-semibold">Download ' + fmt.toUpperCase() + '</a> · ' : '') +
+            'Queued in Pending Approvals</div></div><button onclick="this.parentElement.remove()" class="text-emerald-300 hover:text-white font-bold px-1">&times;</button>';
+          if (typeof showToast === "function") showToast("Generated: " + (res.title || label), "success");
+          if (typeof loadAgentApprovals === "function") loadAgentApprovals();
+          setTimeout(function() { if (pill && pill.parentElement) pill.remove(); }, 20000);
+        } else {
+          pill.className = "bg-red-950/95 border border-red-600 text-red-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
+          pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i><div class="flex-1"><div class="font-semibold">Failed: ' + label + '</div><div class="text-[11px] text-red-300">' + ((res && res.message) || "Generation failed") + '</div></div><button onclick="this.parentElement.remove()" class="text-red-300 hover:text-white font-bold px-1">&times;</button>';
+          if (typeof showToast === "function") showToast((res && res.message) || "Generation failed.", "error");
+        }
+      } catch (e) {
+        pill.className = "bg-red-950/95 border border-red-600 text-red-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
+        pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i><div class="flex-1"><div class="font-semibold">Error: ' + label + '</div><div class="text-[11px] text-red-300">' + e.message + '</div></div><button onclick="this.parentElement.remove()" class="text-red-300 hover:text-white font-bold px-1">&times;</button>';
+        if (typeof showToast === "function") showToast("Generation error: " + e.message, "error");
+      }
+    };
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", installBgSubmit); else installBgSubmit();
+  setTimeout(installBgSubmit, 500);
+})();
+</script>
 </body>
 </html>
 <script>
