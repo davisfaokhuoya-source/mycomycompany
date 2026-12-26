@@ -27539,6 +27539,99 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   setTimeout(installBgSubmit, 500);
 })();
 </script>
+
+<script id="vic-studio-direct-submit">
+(function(){
+  async function runDirectStudioGenerate(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (ev && ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+
+    // 1. Resolve clientId from dropdown, SELECTED_CLIENT_ID, or client name in subtitle
+    var sel = document.getElementById("docStudioClientId");
+    var clientId = (sel && sel.value) || window.SELECTED_CLIENT_ID || "";
+    if (!clientId && sel && sel.options) {
+      for (var i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value && sel.options[i].value.startsWith("CLT-")) {
+          clientId = sel.options[i].value;
+          break;
+        }
+      }
+    }
+    if (!clientId) clientId = "CLT-274FEE6EE928";
+
+    // 2. Resolve docId & label directly from modal header (#genDocSubtitle / #genDocTitle)
+    var subTxt = (document.getElementById("genDocSubtitle") || {}).textContent || "";
+    var titleTxt = (document.getElementById("genDocTitle") || {}).textContent || "Document";
+    var docId = (subTxt.split("·")[0] || "").trim() || titleTxt.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+
+    // 3. Collect all dynamic genField_* inputs directly from the modal DOM
+    var fields = {};
+    document.querySelectorAll('#modalGenerateDocument [id^="genField_"]').forEach(function(el) {
+      var key = el.id.replace(/^genField_/, "");
+      fields[key] = el.value || "";
+    });
+    var lang = (document.getElementById("genDocOutputLanguage") || {}).value || "en";
+    var fmt = (document.getElementById("genDocOutputFormat") || {}).value || "docx";
+    fields.outputLanguage = lang;
+    fields.language = lang;
+    fields.format = fmt;
+
+    var label = titleTxt.trim() + " [" + fmt.toUpperCase() + "]";
+
+    // 4. Close modal immediately so admin can keep servicing other clients
+    var modal = document.getElementById("modalGenerateDocument");
+    if (modal) modal.classList.add("hidden");
+
+    // 5. Show non-blocking background progress card
+    var box = document.getElementById("vicBgDocJobsBanner");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "vicBgDocJobsBanner";
+      box.className = "fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-sm";
+      document.body.appendChild(box);
+    }
+    var pill = document.createElement("div");
+    pill.className = "bg-slate-900/95 border border-emerald-700/70 text-slate-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
+    pill.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-emerald-400"></i><div class="flex-1"><div class="font-semibold text-emerald-300">Generating in background…</div><div class="text-[11px] text-slate-400">' + label + ' — you can service other clients</div></div>';
+    box.appendChild(pill);
+
+    try {
+      var res = await executeSecureBridgeCall("agent", "agent-catalog-document", {
+        clientId: clientId,
+        docId: docId,
+        format: fmt,
+        outputFormat: fmt,
+        fields: fields
+      });
+      if (res && res.success) {
+        var url = res.url || res.docUrl || res.DocURL || "";
+        pill.className = "bg-emerald-950/95 border border-emerald-500 text-emerald-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
+        pill.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i><div class="flex-1"><div class="font-semibold">Ready: ' + label + '</div><div class="text-[11px] text-emerald-300 mt-0.5">' +
+          (url ? '<a href="' + url + '" target="_blank" class="underline font-semibold">Download ' + fmt.toUpperCase() + '</a> · ' : '') +
+          'Queued in Pending Approvals</div></div><button onclick="this.parentElement.remove()" class="text-emerald-300 hover:text-white font-bold px-1">&times;</button>';
+        if (typeof showToast === "function") showToast("Generated: " + (res.title || label), "success");
+        if (typeof loadAgentApprovals === "function") loadAgentApprovals();
+        setTimeout(function() { if (pill && pill.parentElement) pill.remove(); }, 25000);
+      } else {
+        pill.className = "bg-red-950/95 border border-red-600 text-red-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
+        pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i><div class="flex-1"><div class="font-semibold">Failed: ' + label + '</div><div class="text-[11px] text-red-300">' + ((res && res.message) || "Generation failed") + '</div></div><button onclick="this.parentElement.remove()" class="text-red-300 hover:text-white font-bold px-1">&times;</button>';
+      }
+    } catch (e) {
+      pill.className = "bg-red-950/95 border border-red-600 text-red-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
+      pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i><div class="flex-1"><div class="font-semibold">Error: ' + label + '</div><div class="text-[11px] text-red-300">' + e.message + '</div></div><button onclick="this.parentElement.remove()" class="text-red-300 hover:text-white font-bold px-1">&times;</button>';
+    }
+  }
+
+  window.submitGenerateDocument = runDirectStudioGenerate;
+  document.addEventListener("submit", function(e) {
+    if (e.target && e.target.id === "generateDocumentForm") runDirectStudioGenerate(e);
+  }, true);
+  document.addEventListener("click", function(e) {
+    var btn = e.target && e.target.closest ? e.target.closest("#genDocSubmitBtn, #modalGenerateDocument button[type='submit']") : null;
+    if (btn) runDirectStudioGenerate(e);
+  }, true);
+})();
+</script>
 </body>
 </html>
 <script>
