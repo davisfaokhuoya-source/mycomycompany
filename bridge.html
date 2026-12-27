@@ -876,11 +876,11 @@
                                 Autopilot</span></button>
                         <div class="nav-sub-label">Our outreach (Victorias)</div><button type="button"
                             class="nav-sub-btn" data-hub="leads" data-target-view="career-vic-leads"
-                            onclick="adminGo('leads','career-vic-leads')"><i
+                            onclick="adminGo('career','career-vic-leads')"><i
                                 class="fa-solid fa-address-book"></i><span>Our leads library</span></button><button
                             type="button" class="nav-sub-btn" data-hub="career"
                             data-target-view="career-vic-email-create"
-                            onclick="adminGo('campaigns','career-vic-email-create')"><i
+                            onclick="adminGo('career','career-vic-email-create')"><i
                                 class="fa-solid fa-pen-to-square"></i><span>Create email message</span></button><button
                             type="button" class="nav-sub-btn" data-hub="career"
                             data-target-view="career-vic-email-audience"
@@ -6922,6 +6922,80 @@
                 </div>
             </div>
 
+        <section id="view-staff-queue" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-950 p-4"
+        data-vic-phase="1">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+            <h2 class="text-sm font-bold text-white tracking-wide">Staff queue</h2>
+            <span class="text-[10px] font-mono text-emerald-400">Phase 1 · WorkItems</span>
+            <button type="button" id="vicStaffQueueRefresh"
+                class="ml-auto text-xs px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white">
+                Refresh queue
+            </button>
+        </div>
+        <p class="text-xs text-slate-400 mb-2">Assigned and team work in active statuses. Same WorkItem model clients
+            and partners will read.</p>
+        <div class="flex gap-2 mb-2 flex-wrap">
+            <select id="vicStaffQueueStatus"
+                class="bg-slate-900 border border-slate-700 text-xs rounded-lg px-2 py-1.5 text-slate-200">
+                <option value="">All active</option>
+                <option value="pending_review">Pending review</option>
+                <option value="in_progress">In progress</option>
+                <option value="queued">Queued</option>
+                <option value="blocked">Blocked</option>
+            </select>
+            <input id="vicStaffQueueSearch" type="search" placeholder="Search title…"
+                class="bg-slate-900 border border-slate-700 text-xs rounded-lg px-2 py-1.5 text-slate-200 min-w-[160px]" />
+        </div>
+        <div class="flex-1 overflow-auto border border-slate-800 rounded-xl">
+            <table class="w-full text-xs text-slate-300" id="vicStaffQueueTable">
+                <thead class="sticky top-0 bg-slate-900 text-slate-500 uppercase tracking-wide">
+                    <tr>
+                        <th class="text-left p-2">ID</th>
+                        <th class="text-left p-2">Type</th>
+                        <th class="text-left p-2">Title</th>
+                        <th class="text-left p-2">Status</th>
+                        <th class="text-left p-2">Owner</th>
+                        <th class="text-left p-2">Policy</th>
+                    </tr>
+                </thead>
+                <tbody id="vicStaffQueueBody">
+                    <tr>
+                        <td colspan="6" class="p-3 text-slate-500">Open this view when logged in as staff/admin.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p id="vicStaffQueueMeta" class="text-[10px] text-slate-600 mt-2"></p>
+    </section>
+        <section id="view-campaigns-board" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-950 p-4"
+        data-vic-phase="4">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+            <h2 class="text-sm font-bold text-white">Campaigns board</h2>
+            <span class="text-[10px] font-mono text-emerald-400">Phase 4 · owners required</span>
+            <button type="button" id="vicCampaignsRefresh"
+                class="ml-auto text-xs px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white">Refresh</button>
+        </div>
+        <p class="text-xs text-slate-400 mb-2">Active campaigns must have an owner (staff, partner, or AI route). Child
+            work is WorkItems with campaignId.</p>
+        <div class="flex-1 overflow-auto border border-slate-800 rounded-xl">
+            <table class="w-full text-xs text-slate-300">
+                <thead class="sticky top-0 bg-slate-900 text-slate-500 uppercase">
+                    <tr>
+                        <th class="text-left p-2">Name</th>
+                        <th class="text-left p-2">Channel</th>
+                        <th class="text-left p-2">Status</th>
+                        <th class="text-left p-2">Owner</th>
+                        <th class="text-left p-2">Metrics</th>
+                    </tr>
+                </thead>
+                <tbody id="vicCampaignsBody">
+                    <tr>
+                        <td colspan="5" class="p-3 text-slate-500">Load when API available.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
         </main>
     </div>
 
@@ -9537,7 +9611,7 @@
                 v.classList.add('hidden');
                 v.style.display = 'none';
             });
-            document.querySelectorAll('section[id^="hub-"]').forEach(s => s.classList.add('hidden'));
+            document.querySelectorAll('section[id^="hub-"]').forEach(s => { s.classList.add('hidden'); s.style.display = ''; });
 
             const targetHub = document.getElementById(`hub-${hubId}`);
             if (targetHub) targetHub.classList.remove('hidden');
@@ -25979,51 +26053,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
 
 
     <!-- ===== PHASE 1: Staff queue panel (flag phase1.staff_queue) ===== -->
-    <section id="view-staff-queue" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-950 p-4"
-        data-vic-phase="1">
-        <div class="flex flex-wrap items-center gap-2 mb-3">
-            <h2 class="text-sm font-bold text-white tracking-wide">Staff queue</h2>
-            <span class="text-[10px] font-mono text-emerald-400">Phase 1 · WorkItems</span>
-            <button type="button" id="vicStaffQueueRefresh"
-                class="ml-auto text-xs px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white">
-                Refresh queue
-            </button>
-        </div>
-        <p class="text-xs text-slate-400 mb-2">Assigned and team work in active statuses. Same WorkItem model clients
-            and partners will read.</p>
-        <div class="flex gap-2 mb-2 flex-wrap">
-            <select id="vicStaffQueueStatus"
-                class="bg-slate-900 border border-slate-700 text-xs rounded-lg px-2 py-1.5 text-slate-200">
-                <option value="">All active</option>
-                <option value="pending_review">Pending review</option>
-                <option value="in_progress">In progress</option>
-                <option value="queued">Queued</option>
-                <option value="blocked">Blocked</option>
-            </select>
-            <input id="vicStaffQueueSearch" type="search" placeholder="Search title…"
-                class="bg-slate-900 border border-slate-700 text-xs rounded-lg px-2 py-1.5 text-slate-200 min-w-[160px]" />
-        </div>
-        <div class="flex-1 overflow-auto border border-slate-800 rounded-xl">
-            <table class="w-full text-xs text-slate-300" id="vicStaffQueueTable">
-                <thead class="sticky top-0 bg-slate-900 text-slate-500 uppercase tracking-wide">
-                    <tr>
-                        <th class="text-left p-2">ID</th>
-                        <th class="text-left p-2">Type</th>
-                        <th class="text-left p-2">Title</th>
-                        <th class="text-left p-2">Status</th>
-                        <th class="text-left p-2">Owner</th>
-                        <th class="text-left p-2">Policy</th>
-                    </tr>
-                </thead>
-                <tbody id="vicStaffQueueBody">
-                    <tr>
-                        <td colspan="6" class="p-3 text-slate-500">Open this view when logged in as staff/admin.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-        <p id="vicStaffQueueMeta" class="text-[10px] text-slate-600 mt-2"></p>
-    </section>
+    
     <script>
         (function () {
             function bridge(system, action, payload) {
@@ -26064,6 +26094,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                     ((window.__VIC_PHASE1 && window.__VIC_PHASE1.rulePackVersion) || "1.0.0");
             }
             function showStaffQueue() {
+                document.querySelectorAll('section[id^="hub-"]').forEach(function (h) { h.classList.add("hidden"); });
                 document.querySelectorAll('[id^="view-"]').forEach(function (v) {
                     v.classList.add("hidden");
                     v.style.display = "none";
@@ -26110,35 +26141,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
 
 
     <!-- ===== PHASE 4: Campaigns board (admin) ===== -->
-    <section id="view-campaigns-board" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-950 p-4"
-        data-vic-phase="4">
-        <div class="flex flex-wrap items-center gap-2 mb-3">
-            <h2 class="text-sm font-bold text-white">Campaigns board</h2>
-            <span class="text-[10px] font-mono text-emerald-400">Phase 4 · owners required</span>
-            <button type="button" id="vicCampaignsRefresh"
-                class="ml-auto text-xs px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white">Refresh</button>
-        </div>
-        <p class="text-xs text-slate-400 mb-2">Active campaigns must have an owner (staff, partner, or AI route). Child
-            work is WorkItems with campaignId.</p>
-        <div class="flex-1 overflow-auto border border-slate-800 rounded-xl">
-            <table class="w-full text-xs text-slate-300">
-                <thead class="sticky top-0 bg-slate-900 text-slate-500 uppercase">
-                    <tr>
-                        <th class="text-left p-2">Name</th>
-                        <th class="text-left p-2">Channel</th>
-                        <th class="text-left p-2">Status</th>
-                        <th class="text-left p-2">Owner</th>
-                        <th class="text-left p-2">Metrics</th>
-                    </tr>
-                </thead>
-                <tbody id="vicCampaignsBody">
-                    <tr>
-                        <td colspan="5" class="p-3 text-slate-500">Load when API available.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
+    
     <script>
         (function () {
             function bridge(system, action, payload) {
@@ -26162,6 +26165,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                 body.innerHTML = window.vicRenderCampaignRows(rows);
             }
             window.vicOpenCampaignsBoard = function () {
+                document.querySelectorAll('section[id^="hub-"]').forEach(function (h) { h.classList.add("hidden"); });
                 document.querySelectorAll('[id^="view-"]').forEach(function (v) {
                     v.classList.add("hidden"); v.style.display = "none";
                 });
@@ -26503,7 +26507,6 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 </script>
 
 <style id="vic-clean-ui-css">
-  button[onclick*="adminGo('pricing')"], [data-hub="pricing"], [data-target-view="payg-pricing"],
   #modalAddAddon, #addonCartLinePreview { display: none !important; }
 </style>
 <script id="vic-bridge-enhancements">
@@ -26614,8 +26617,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 </script>
 
 <style id="vic-payg-and-fixes-css">
-  [data-hub="pricing"], [data-target-view="payg-pricing"],
-  button[onclick*="adminGo('pricing')"], button[onclick*="addon"],
+    button[onclick*="addon"],
   #modalAddAddon, #addonCartLinePreview,
   #regEngagementType, #regAddonsSelect, #editEngagementType, #editAddonsSelect { display: none !important; }
 </style>
@@ -26775,22 +26777,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
     });
   }
 
-  document.addEventListener("click", function(e) {
-    var nav = e.target && e.target.closest ? e.target.closest('[data-hub="client"], [data-target-view="client-submitted"]') : null;
-    if (!nav) return;
-    clearInterval(_cscLockTimer);
-    var ticks = 0;
-    forceShowClientServiceCenter();
-    _cscLockTimer = setInterval(function() {
-      forceShowClientServiceCenter();
-      if (++ticks >= 12) clearInterval(_cscLockTimer);
-    }, 100);
-    setTimeout(function() {
-      if (typeof window.loadClientSubmittedProjects === "function") window.loadClientSubmittedProjects();
-    }, 120);
-  }, true);
-
-  // 2. Add visible "Edit" button next to "Files" on every Client Registry row & hide "master / The Victorias"
+// 2. Add visible "Edit" button next to "Files" on every Client Registry row & hide "master / The Victorias"
   function decorateClientRows() {
     document.querySelectorAll("table tbody tr").forEach(function(tr) {
       var cells = tr.querySelectorAll("td");
