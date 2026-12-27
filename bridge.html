@@ -27889,6 +27889,76 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
+
+<script id="vic-global-compliance-admin-ui">
+(function(){
+  function enhanceComplianceFrameworksView() {
+    var view = document.getElementById("view-agent-compliance-frameworks");
+    if (!view || document.getElementById("vicGlobalPolicyBanner")) return;
+
+    var banner = document.createElement("div");
+    banner.id = "vicGlobalPolicyBanner";
+    banner.className = "mb-3 p-3 rounded-xl bg-slate-900 border border-sky-800/60 flex flex-wrap items-center justify-between gap-2 text-xs";
+    banner.innerHTML =
+      '<div><div class="font-semibold text-sky-300 flex items-center gap-1.5"><i class="fa-solid fa-globe"></i> Global Corporate &amp; Regulatory Baseline · <span id="vicPolicyVerSpan" class="font-mono text-emerald-400">Syncing…</span></div>' +
+      '<div id="vicPolicySummarySpan" class="text-[11px] text-slate-400 mt-0.5">Covers every country &amp; universal corporate filings (Incorporation, Tax/TIN/EIN/VAT, UBO/AML, NDPA/GDPR/CCPA, Audited Accounts, Sector Licenses) on Pay-As-You-Go.</div></div>' +
+      '<button id="vicRefreshPoliciesBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white font-semibold shrink-0"><i class="fa-solid fa-arrows-rotate"></i> Sync Global Policies</button>';
+
+    var gridContainer = view.querySelector(".grid") || view;
+    gridContainer.parentNode.insertBefore(banner, gridContainer);
+
+    async function loadGlobalFrameworks() {
+      if (typeof executeSecureBridgeCall !== "function") return;
+      var sel = view.querySelector("select");
+      var cid = (sel && sel.value) || window.SELECTED_CLIENT_ID || "";
+      var res = await executeSecureBridgeCall("agent", "agent-get-compliance-frameworks", { clientId: cid });
+      if (!res || !res.success) return;
+      if (res.policyFeed) {
+        var vs = document.getElementById("vicPolicyVerSpan");
+        var ss = document.getElementById("vicPolicySummarySpan");
+        if (vs) vs.textContent = res.policyFeed.policyVersion || "ACTIVE";
+        if (ss && res.policyFeed.summary) ss.textContent = res.policyFeed.summary;
+      }
+      if (Array.isArray(res.frameworks) && gridContainer && gridContainer.classList.contains("grid")) {
+        gridContainer.innerHTML = res.frameworks.map(function(f) {
+          return '<label class="flex items-start gap-2 p-2.5 rounded-lg bg-slate-950/90 border border-slate-800 hover:border-slate-700 cursor-pointer text-xs">' +
+            '<input type="checkbox" data-vic-fw-id="' + f.id + '" ' + (f.enabled ? "checked" : "") + ' class="mt-0.5 rounded border-slate-600 text-emerald-500" />' +
+            '<div><div class="text-slate-100 font-medium leading-snug">' + f.label + '</div>' +
+            '<div class="text-[10px] text-sky-400 mt-0.5">' + f.region + ' · Pay-As-You-Go</div></div>' +
+          '</label>';
+        }).join("");
+
+        gridContainer.querySelectorAll("input[data-vic-fw-id]").forEach(function(cb) {
+          cb.onchange = async function() {
+            var checked = Array.from(gridContainer.querySelectorAll("input[data-vic-fw-id]:checked")).map(function(x) { return x.getAttribute("data-vic-fw-id"); });
+            if (cid) await executeSecureBridgeCall("agent", "agent-set-compliance-framework", { clientId: cid, frameworks: checked });
+          };
+        });
+      }
+    }
+
+    document.getElementById("vicRefreshPoliciesBtn").onclick = async function() {
+      var btn = this;
+      btn.disabled = true;
+      btn.textContent = "Syncing...";
+      try {
+        await executeSecureBridgeCall("agent", "agent-refresh-compliance-policies", {});
+        await loadGlobalFrameworks();
+        if (typeof showToast === "function") showToast("Global regulatory policy baseline updated.", "success");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> Sync Global Policies';
+      }
+    };
+
+    setTimeout(loadGlobalFrameworks, 500);
+  }
+
+  var obs = new MutationObserver(enhanceComplianceFrameworksView);
+  function start() { enhanceComplianceFrameworksView(); obs.observe(document.body, { childList: true, subtree: true }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
 </body>
 </html>
 <script>

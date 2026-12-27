@@ -13814,6 +13814,111 @@ window.__VIC_FLAGS = Object.assign({
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
 </script>
+
+<script id="vic-client-payg-compliance-ui">
+(function(){
+  function injectClientComplianceCard() {
+    var target = document.getElementById("view-integ-about") || document.querySelector("main");
+    if (!target || document.getElementById("vicClientPaygComplianceCard")) return;
+
+    var card = document.createElement("div");
+    card.id = "vicClientPaygComplianceCard";
+    card.className = "bg-slate-950 border border-emerald-800/60 rounded-xl p-4 space-y-3 mt-4";
+    card.innerHTML =
+      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+        '<div><h3 class="text-sm font-bold text-emerald-300">Corporate Compliance Documents (Pay-As-You-Go · Global)</h3>' +
+        '<p class="text-[11px] text-slate-400">Upload your corporate filings from any country for automated regulatory verification &amp; expiry monitoring on Pay-As-You-Go.</p></div>' +
+        '<span id="vicClientPolicyVer" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-sky-300">Policy Synced</span>' +
+      '</div>' +
+      '<div class="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs items-end">' +
+        '<div><label class="text-[10px] text-slate-400 block mb-1">Country / Jurisdiction</label><input id="vicClientCompCountry" type="text" placeholder="e.g. Nigeria, UK, US, EU, UAE, Global" value="Nigeria" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" /></div>' +
+        '<div><label class="text-[10px] text-slate-400 block mb-1">Document Type</label><select id="vicClientCompType" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">' +
+          '<option>Certificate of Incorporation / Commercial Registry</option>' +
+          '<option>Tax Registration &amp; Clearance (TIN / EIN / VAT / FIRS / IRS / HMRC)</option>' +
+          '<option>Beneficial Ownership (UBO) &amp; AML / SCUML / KYC</option>' +
+          '<option>Data Protection Audit (NDPA / GDPR / CCPA / PDPA)</option>' +
+          '<option>Annual Returns &amp; Audited Financial Statements</option>' +
+          '<option>Pension, Social Security &amp; Labor Clearance</option>' +
+          '<option>Sector Operating License / Regulatory Permit</option>' +
+        '</select></div>' +
+        '<div><label class="text-[10px] text-slate-400 block mb-1">Expiry Date (Optional)</label><input id="vicClientCompExpiry" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" /></div>' +
+        '<div><label class="text-[10px] text-slate-400 block mb-1">Select File (PDF / Image)</label><input id="vicClientCompFile" type="file" accept=".pdf,image/*,.doc,.docx" class="w-full text-[11px] text-slate-300" /></div>' +
+      '</div>' +
+      '<div class="flex items-center gap-2">' +
+        '<button id="vicClientUploadCompBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Upload &amp; Verify (Pay-As-You-Go)</button>' +
+        '<span id="vicClientCompHint" class="text-[11px] text-slate-400"></span>' +
+      '</div>' +
+      '<div id="vicClientCompList" class="space-y-1.5 text-xs"></div>';
+
+    target.appendChild(card);
+
+    async function callClientApi(action, payload) {
+      if (typeof window.clientPortalCall === "function") return window.clientPortalCall(action, payload);
+      if (typeof window.executeClientCall === "function") return window.executeClientCall(action, payload);
+      var tok = localStorage.getItem("clientToken") || localStorage.getItem("vic_client_token") || sessionStorage.getItem("clientToken") || "";
+      var base = window.API_BASE || window.VICTORIAS_API_BASE || "https://thevictorias.com.ng";
+      var res = await fetch(base + "/v1/client", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+        body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+      });
+      return res.json();
+    }
+
+    async function loadClientCompDocs() {
+      var r = await callClientApi("clientPortalGetCompliance", {}).catch(function() { return null; });
+      if (!r || !r.success) return;
+      if (r.policyFeed && r.policyFeed.policyVersion) {
+        var pv = document.getElementById("vicClientPolicyVer");
+        if (pv) pv.textContent = r.policyFeed.policyVersion;
+      }
+      var list = document.getElementById("vicClientCompList");
+      var docs = r.docs || [];
+      if (list) {
+        list.innerHTML = !docs.length
+          ? '<div class="text-slate-500 text-[11px]">No compliance documents uploaded yet.</div>'
+          : docs.map(function(d) {
+              return '<div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between gap-2">' +
+                '<div><span class="font-semibold text-white">' + (d.docType || d.DocType) + '</span> <span class="text-slate-400">(' + (d.country || "Global") + ')</span>' +
+                '<div class="text-[10px] text-slate-400">' + (d.fileName || "") + ' · Expiry: ' + (d.ExpiryDate || "—") + ' · Policy: ' + (d.policyVersion || "Active") + '</div></div>' +
+                '<span class="px-2 py-0.5 rounded text-[10px] ' + (d.status === "Expired" ? "bg-red-950 text-red-300" : "bg-emerald-950 text-emerald-300") + '">' + (d.status || "Verified") + '</span>' +
+              '</div>';
+            }).join("");
+      }
+    }
+
+    document.getElementById("vicClientUploadCompBtn").onclick = async function() {
+      var btn = this, hint = document.getElementById("vicClientCompHint");
+      var fInp = document.getElementById("vicClientCompFile");
+      var file = fInp && fInp.files && fInp.files[0];
+      if (!file) { hint.textContent = "Please choose a compliance document file first."; return; }
+      btn.disabled = true; hint.textContent = "Uploading & verifying against latest regulatory policies...";
+      try {
+        var b64 = await new Promise(function(res) {
+          var rd = new FileReader();
+          rd.onload = function() { res(String(rd.result || "")); };
+          rd.onerror = function() { res(""); };
+          rd.readAsDataURL(file);
+        });
+        var r = await callClientApi("clientPortalUploadComplianceDoc", {
+          country: document.getElementById("vicClientCompCountry").value || "Global",
+          docType: document.getElementById("vicClientCompType").value,
+          expiryDate: document.getElementById("vicClientCompExpiry").value,
+          fileName: file.name,
+          mimeType: file.type || "application/pdf",
+          base64Data: b64
+        });
+        hint.textContent = (r && r.message) || (r && r.success ? "Uploaded & verified!" : "Upload failed");
+        if (fInp) fInp.value = "";
+        loadClientCompDocs();
+      } finally { btn.disabled = false; }
+    };
+
+    setTimeout(loadClientCompDocs, 600);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", injectClientComplianceCard); else injectClientComplianceCard();
+})();
+</script>
 </body>
 
 </html>
