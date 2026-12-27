@@ -3491,7 +3491,7 @@
                                 <option value="agent-doc-studio">Document Studio</option>
 
                                 <option value="agent-ai-console">AI Actions Console</option>
-                                <option value="agent-addons">Add-ons &amp; Extras</option>
+                                
                                 <option value="agent-invoices">Invoices</option>
                                 <option value="agent-discounts">Discount Codes</option>
                             </select>
@@ -27810,6 +27810,85 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 })();
 </script>
 
+
+<style id="vic-remove-addons-view-css">
+  option[value="agent-addons"], [data-target-view="agent-addons"], #view-agent-addons { display: none !important; }
+</style>
+<script id="vic-pdf-invoice-and-payg-discounts">
+(function(){
+  function cleanAddonsAndPolishBilling() {
+    // 1. Safely remove Add-ons & Extra Services dropdown option & view
+    document.querySelectorAll('option[value="agent-addons"], [data-target-view="agent-addons"], #view-agent-addons').forEach(function(el) {
+      el.remove();
+    });
+
+    // 2. Align Discount Codes subtitle to Pay-As-You-Go
+    var discView = document.getElementById("view-agent-discounts");
+    if (discView) {
+      discView.querySelectorAll("p").forEach(function(p) {
+        if (p.textContent && p.textContent.includes("renewal / subscription payment")) {
+          p.textContent = "Create one-time or reusable codes with % off and expiry. Clients apply them at Pay-As-You-Go wallet top-up or invoice checkout.";
+        }
+      });
+    }
+
+    // 3. Ensure every Invoice row has a direct Download PDF link if PdfURL exists
+    var invTbody = document.getElementById("agentInvoicesTableBody");
+    if (invTbody) {
+      invTbody.querySelectorAll("tr").forEach(function(tr) {
+        var cells = tr.querySelectorAll("td");
+        if (cells.length < 7) return;
+        var invId = (cells[0].textContent || "").trim();
+        var actionCell = cells[cells.length - 1];
+        if (!invId.startsWith("INV-") || !actionCell || actionCell.querySelector(".vic-inv-pdf-link")) return;
+        var cached = (window._vicLastInvoicesMap || {})[invId];
+        if (cached && cached.PdfURL) {
+          var a = document.createElement("a");
+          a.href = cached.PdfURL;
+          a.target = "_blank";
+          a.className = "vic-inv-pdf-link px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-semibold mr-1 inline-block";
+          a.textContent = "PDF";
+          actionCell.insertBefore(a, actionCell.firstChild);
+        }
+      });
+    }
+  }
+
+  // Cache PdfURL from agent-get-invoices & agent-create-invoice responses
+  var origFetch = window.fetch;
+  if (typeof origFetch === "function" && !origFetch.__vicBillingWrapped) {
+    window.fetch = async function() {
+      var res = await origFetch.apply(this, arguments);
+      try {
+        var clone = res.clone();
+        var data = await clone.json();
+        window._vicLastInvoicesMap = window._vicLastInvoicesMap || {};
+        if (data && Array.isArray(data.invoices)) {
+          data.invoices.forEach(function(inv) {
+            var id = inv.InvoiceID || inv.invoiceId;
+            if (id && (inv.PdfURL || inv.pdfUrl)) window._vicLastInvoicesMap[id] = { PdfURL: inv.PdfURL || inv.pdfUrl };
+          });
+          setTimeout(cleanAddonsAndPolishBilling, 60);
+        }
+        if (data && data.invoiceId && data.pdfUrl) {
+          window._vicLastInvoicesMap[data.invoiceId] = { PdfURL: data.pdfUrl };
+          if (typeof showToast === "function") showToast("PDF Invoice " + data.invoiceId + " ready!", "success");
+          setTimeout(cleanAddonsAndPolishBilling, 80);
+        }
+      } catch (_) {}
+      return res;
+    };
+    window.fetch.__vicBillingWrapped = true;
+  }
+
+  var obs = new MutationObserver(cleanAddonsAndPolishBilling);
+  function start() {
+    cleanAddonsAndPolishBilling();
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
 </body>
 </html>
 <script>
