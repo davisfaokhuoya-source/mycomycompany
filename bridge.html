@@ -27804,6 +27804,71 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 })();
 </script>
 
+<!-- vic-single-router: the last menu/tab the user chose decides what is visible.
+     Delayed or duplicate page switches from older scripts can no longer replace it. -->
+<style id="vic-route-css"></style>
+<script>
+(function () {
+    "use strict";
+    var HUB_DEFAULT = { agent: "agent-clients", assessment: "assessment-students", publish: "publish-connections",
+        monitor: "monitor-overview", client: "client-submitted", career: "career-users", leads: "leads-matrix" };
+    var BY_ID = { vicNavStaffQueue: "staff-queue", vicNavCampaignsBoard: "campaigns-board" };
+    var TABS = ".agent-subview-link,.client-subview-link,.career-subview-link,.assessment-subview-link,.leads-subview-link";
+
+    function show(hubId, viewId) {
+        var view = viewId && document.getElementById("view-" + viewId);
+        if (viewId && !view) return;
+        var section = view ? view.closest('section[id^="hub-"]') : document.getElementById("hub-" + hubId);
+        if (!view && !section) return;
+        var hub = section ? "#" + section.id : "";
+        var css = 'main section[id^="hub-"]' + (hub ? ":not(" + hub + ")" : "") + "{display:none!important}" +
+            'main [id^="view-"]' + (view ? ":not(#" + view.id + ")" : "") + "{display:none!important}";
+        if (hub) css += "main " + hub + "{display:flex!important}";
+        if (hub === "#hub-client") css += "#hub-client-body{display:flex!important}";
+        if (view) css += "main #" + view.id + "{display:flex!important}";
+        document.getElementById("vic-route-css").textContent = css;
+    }
+    function go(hubId, viewId) { show(hubId, viewId || HUB_DEFAULT[hubId] || null); }
+
+    // Listens on window in the capture phase, so it runs before the older click handlers.
+    window.addEventListener("click", function (e) {
+        var t = e.target && e.target.closest ? e.target : null;
+        if (!t) return;
+        var nav = t.closest(".nav-sub-btn");
+        if (nav) {
+            if (BY_ID[nav.id]) return show(null, BY_ID[nav.id]);
+            var m = /adminGo\(\s*'([\w-]+)'(?:\s*,\s*'([\w-]+)')?/.exec(nav.getAttribute("onclick") || "");
+            if (m) go(m[1], m[2]);   // popups (Self session, Service on/off) do not change the page
+            return;
+        }
+        var tab = e.isTrusted && t.closest(TABS);
+        if (tab && tab.dataset.targetView) show(null, tab.dataset.targetView);
+    }, true);
+
+    window.addEventListener("change", function (e) {
+        var s = e.target;
+        if (s && s.classList && s.classList.contains("agent-subview-select") && s.value) show("agent", s.value);
+    }, true);
+
+    // Buttons inside pages that navigate with adminGo() or switchSubSection() during a real user action.
+    function follow(name, apply) {
+        var original = window[name];
+        if (typeof original !== "function") return;
+        window[name] = function (a, b) {
+            var ev = window.event;
+            var result = original.apply(this, arguments);
+            if (ev && ev.isTrusted && !(ev.target.closest && ev.target.closest(".nav-sub-btn," + TABS))) apply(a, b);
+            return result;
+        };
+    }
+    window.addEventListener("load", function () {
+        setTimeout(function () {
+            follow("adminGo", go);
+            follow("switchSubSection", function (system, view) { show(null, view); });
+        }, 500);
+    });
+})();
+</script>
 </body>
 </html>
 <script>
