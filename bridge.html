@@ -27635,6 +27635,73 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   }, true);
 })();
 </script>
+
+<script id="vic-notif-once-guard">
+(function(){
+  var STORE_KEY = "vic_shown_notif_popups_v1";
+  function getSeenMap() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch (_) { return {}; }
+  }
+  function markSeen(id) {
+    if (!id) return;
+    var map = getSeenMap();
+    map[id] = Date.now();
+    // Prune entries older than 7 days
+    var cutoff = Date.now() - 7 * 86400 * 1000;
+    Object.keys(map).forEach(function(k) { if (map[k] < cutoff) delete map[k]; });
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(map)); } catch (_) {}
+  }
+
+  // Intercept notification list responses so each ID pops up at most ONCE while remaining in the bell
+  var origFetch = window.fetch;
+  if (typeof origFetch === "function" && !origFetch.__vicNotifWrapped) {
+    window.fetch = async function() {
+      var res = await origFetch.apply(this, arguments);
+      try {
+        var clone = res.clone();
+        var data = await clone.json();
+        if (data && Array.isArray(data.notifications)) {
+          var seen = getSeenMap();
+          data.notifications.forEach(function(n) {
+            var nid = n.id || n.notificationId;
+            if (!nid) return;
+            if (seen[nid] || n.read || n.shouldPopup === false) {
+              n.shouldPopup = false;
+              n._suppressedPopup = true;
+            } else {
+              markSeen(nid);
+            }
+          });
+          return new Response(JSON.stringify(data), {
+            status: res.status,
+            statusText: res.statusText,
+            headers: res.headers
+          });
+        }
+      } catch (_) {}
+      return res;
+    };
+    window.fetch.__vicNotifWrapped = true;
+  }
+
+  // Also deduplicate identical floating approval toast cards on screen
+  var mo = new MutationObserver(function() {
+    var seenTexts = new Set();
+    document.querySelectorAll("div").forEach(function(el) {
+      if (!el.textContent || !el.textContent.includes("Approval needed:")) return;
+      if (!el.querySelector("button")) return;
+      var rect = el.getBoundingClientRect();
+      if (rect.width > 200 && rect.width < 460 && rect.right > window.innerWidth - 80) {
+        var sig = el.textContent.replace(/\s+/g, " ").trim().slice(0, 120);
+        if (seenTexts.has(sig)) el.remove();
+        else seenTexts.add(sig);
+      }
+    });
+  });
+  function boot() { mo.observe(document.body, { childList: true, subtree: true }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
+</script>
 </body>
 </html>
 <script>
