@@ -27702,6 +27702,114 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
 </script>
+<script id="vic-ai-foundation-bank-ui">
+(function(){
+  function injectFoundationPanel() {
+    var studio = document.getElementById("view-doc-studio") || document.getElementById("view-agent-doc-studio");
+    if (!studio || document.getElementById("vicAiFoundationBankCard")) return;
+
+    var card = document.createElement("div");
+    card.id = "vicAiFoundationBankCard";
+    card.className = "mt-4 bg-slate-900/95 border border-indigo-800/60 rounded-xl p-4 space-y-3";
+    card.innerHTML =
+      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+        '<div><h3 class="text-sm font-bold text-indigo-300 flex items-center gap-2"><i class="fa-solid fa-brain"></i> System-Wide Visual &amp; Chart Sample Bank + Secluded AI Foundation</h3>' +
+        '<p class="text-[11px] text-slate-400">Upload chart, graph, or icon layout samples once. AI learns the design blueprint across all clients, then auto-deletes the raw file after confirmation.</p></div>' +
+        '<div class="flex items-center gap-2 text-[11px]">' +
+          '<span id="vicAiFoundStatsBadge" class="px-2.5 py-1 rounded-full bg-indigo-950 border border-indigo-700/60 text-indigo-200 font-mono">Corpus: 0 · Active: 0 · v1</span>' +
+          '<button id="vicAiSelfDevBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Self-Develop</button>' +
+          '<button id="vicAiExportJsonlBtn" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-600 text-white font-semibold">Export JSONL</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end text-xs bg-slate-950/70 p-3 rounded-lg border border-slate-800">' +
+        '<div class="md:col-span-3"><label class="text-[10px] text-slate-400 block mb-1">Sample Image (Chart / Graph / Icons)</label><input id="vicAiSampleFile" type="file" accept="image/*" class="w-full text-[11px] text-slate-300" /></div>' +
+        '<div class="md:col-span-2"><label class="text-[10px] text-slate-400 block mb-1">Category</label><select id="vicAiSampleCat" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"><option value="chart_and_graph">Charts &amp; Graphs</option><option value="kpi_infographic">KPI Cards &amp; Icons</option><option value="executive_layout">Executive Layout</option><option value="pitch_slide">Pitch Slide Grid</option></select></div>' +
+        '<div class="md:col-span-5"><label class="text-[10px] text-slate-400 block mb-1">Describe What This Visual Does &amp; How AI Should Mimic It</label><input id="vicAiSampleDesc" type="text" placeholder="e.g. 2x2 executive KPI scorecard + grouped bar chart comparing quarterly growth" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white" /></div>' +
+        '<div class="md:col-span-2"><button id="vicAiAnalyzeBtn" type="button" class="w-full py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow">Analyze &amp; Learn</button></div>' +
+      '</div>' +
+      '<div id="vicAiPatternsList" class="space-y-2 text-xs"></div>';
+
+    studio.appendChild(card);
+
+    async function refreshPatterns() {
+      if (typeof executeSecureBridgeCall !== "function") return;
+      var res = await executeSecureBridgeCall("agent", "ai-foundation-list-patterns", {});
+      if (!res || !res.success) return;
+      var st = res.foundationStats || {};
+      var badge = document.getElementById("vicAiFoundStatsBadge");
+      if (badge) badge.textContent = "Corpus: " + (st.corpusExamples || 0) + " · Active: " + (st.activePatterns || 0) + " · v" + (st.generationVersion || 1);
+
+      var list = document.getElementById("vicAiPatternsList");
+      var rows = res.patterns || [];
+      if (!list) return;
+      list.innerHTML = !rows.length
+        ? '<div class="text-slate-500 text-[11px] py-2">No visual/chart patterns learned yet. Upload a sample above to train system-wide document styling.</div>'
+        : rows.map(function(r) {
+            var bp = r.blueprint || {};
+            var isActive = r.status === "active";
+            return '<div class="p-3 rounded-lg bg-slate-950 border ' + (isActive ? 'border-emerald-800/60' : 'border-amber-700/60') + ' flex flex-wrap items-center justify-between gap-2">' +
+              '<div class="flex-1 min-w-[240px]"><div class="flex items-center gap-2"><span class="font-semibold text-white">' + (bp.patternName || r.patternId) + '</span>' +
+              '<span class="px-2 py-0.5 rounded text-[10px] ' + (isActive ? 'bg-emerald-950 text-emerald-300' : 'bg-amber-950 text-amber-300') + '">' + (isActive ? 'Active System-Wide · Raw File Purged' : 'Awaiting Confirmation') + '</span></div>' +
+              '<div class="text-[11px] text-slate-400 mt-1">' + (bp.generationDirective || r.adminDescription || "") + '</div></div>' +
+              '<div class="flex items-center gap-1.5">' + (!isActive ? '<button data-confirm-pat="' + r.patternId + '" type="button" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Confirm &amp; Purge Raw File</button>' : '') +
+              '<button data-del-pat="' + r.patternId + '" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-red-900/70 text-slate-300">Remove</button></div></div>';
+          }).join("");
+
+      list.querySelectorAll("[data-confirm-pat]").forEach(function(btn) {
+        btn.onclick = async function() {
+          btn.disabled = true;
+          var r = await executeSecureBridgeCall("agent", "ai-foundation-confirm-pattern", { patternId: btn.getAttribute("data-confirm-pat") });
+          if (typeof showToast === "function") showToast((r && r.message) || "Confirmed & raw file deleted.", "success");
+          refreshPatterns();
+        };
+      });
+      list.querySelectorAll("[data-del-pat]").forEach(function(btn) {
+        btn.onclick = async function() {
+          await executeSecureBridgeCall("agent", "ai-foundation-delete-pattern", { patternId: btn.getAttribute("data-del-pat") });
+          refreshPatterns();
+        };
+      });
+    }
+
+    document.getElementById("vicAiAnalyzeBtn").onclick = async function() {
+      var btn = this, desc = (document.getElementById("vicAiSampleDesc").value || "").trim();
+      var cat = document.getElementById("vicAiSampleCat").value;
+      var fileInput = document.getElementById("vicAiSampleFile"), file = fileInput && fileInput.files && fileInput.files[0];
+      if (!desc && !file) { if (typeof showToast === "function") showToast("Add a description or choose a sample image first.", "warning"); return; }
+      btn.disabled = true; btn.textContent = "Analyzing...";
+      try {
+        var b64 = file ? await new Promise(function(res) { var rd = new FileReader(); rd.onload = function() { res(String(rd.result || "")); }; rd.onerror = function() { res(""); }; rd.readAsDataURL(file); }) : "";
+        var r = await executeSecureBridgeCall("agent", "ai-foundation-analyze-sample", { description: desc, category: cat, fileName: file ? file.name : "rule.png", mimeType: file ? file.type : "image/png", base64Data: b64 });
+        if (r && r.success) {
+          document.getElementById("vicAiSampleDesc").value = ""; if (fileInput) fileInput.value = "";
+          if (typeof showToast === "function") showToast(r.message, "success"); refreshPatterns();
+        } else if (typeof showToast === "function") showToast((r && r.message) || "Analysis failed", "error");
+      } finally { btn.disabled = false; btn.textContent = "Analyze & Learn"; }
+    };
+
+    document.getElementById("vicAiSelfDevBtn").onclick = async function() {
+      var r = await executeSecureBridgeCall("agent", "ai-foundation-self-develop", {});
+      if (typeof showToast === "function") showToast("AI Foundation v" + ((r && r.version) || 1) + " (" + ((r && r.totalCorpus) || 0) + " records).", "success");
+      refreshPatterns();
+    };
+
+    document.getElementById("vicAiExportJsonlBtn").onclick = async function() {
+      var r = await executeSecureBridgeCall("agent", "ai-foundation-export-jsonl", {});
+      if (!r || !r.success) return;
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([r.jsonl || ""], { type: "application/jsonl" }));
+      a.download = "victorias-ai-foundation-" + new Date().toISOString().slice(0, 10) + ".jsonl";
+      a.click();
+    };
+
+    setTimeout(refreshPatterns, 500);
+  }
+  var obs = new MutationObserver(injectFoundationPanel);
+  function start() { injectFoundationPanel(); obs.observe(document.body, { childList: true, subtree: true }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
+
 </body>
 </html>
 <script>
