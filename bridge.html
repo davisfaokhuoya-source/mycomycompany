@@ -27959,6 +27959,128 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
+<script id="vic-audit-filter-and-sync-fix">
+(function(){
+  async function bridgePost(action, payload) {
+    if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
+    var url = (document.getElementById("webappUrl") || {}).value || localStorage.getItem("VIC_WEBAPP_URL") || "https://thevictorias.com.ng";
+    var tok = localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("adminToken") || "";
+    var res = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+      body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
+    });
+    return res.json();
+  }
+
+  async function syncAndRenderGlobalFrameworks() {
+    var view = document.getElementById("view-agent-compliance-frameworks");
+    if (!view) return;
+    var sel = view.querySelector("select");
+    var cid = (sel && sel.value) || window.SELECTED_CLIENT_ID || "";
+    var res = await bridgePost("agent-get-compliance-frameworks", { clientId: cid }).catch(function() { return null; });
+    if (!res || !res.success) return;
+
+    var vs = document.getElementById("vicPolicyVerSpan");
+    var ss = document.getElementById("vicPolicySummarySpan");
+    if (vs && res.policyFeed) vs.textContent = res.policyFeed.policyVersion || "ACTIVE";
+    if (ss && res.policyFeed && res.policyFeed.summary) ss.textContent = res.policyFeed.summary;
+
+    var grid = document.getElementById("complianceFrameworksGrid") || view.querySelector(".grid.grid-cols-1, .grid");
+    if (grid && Array.isArray(res.frameworks)) {
+      grid.innerHTML = res.frameworks.map(function(f) {
+        return '<label class="flex items-start gap-2 p-2.5 rounded-lg bg-slate-950/90 border border-slate-800 hover:border-slate-700 cursor-pointer text-xs">' +
+          '<input type="checkbox" data-vic-fw-id="' + f.id + '" ' + (f.enabled ? "checked" : "") + ' class="mt-0.5 rounded border-slate-600 text-emerald-500" />' +
+          '<div><div class="text-slate-100 font-medium leading-snug">' + f.label + '</div>' +
+          '<div class="text-[10px] text-sky-400 mt-0.5">' + f.region + ' · Pay-As-You-Go</div></div></label>';
+      }).join("");
+      grid.querySelectorAll("input[data-vic-fw-id]").forEach(function(cb) {
+        cb.onchange = async function() {
+          var checked = Array.from(grid.querySelectorAll("input[data-vic-fw-id]:checked")).map(function(x) { return x.getAttribute("data-vic-fw-id"); });
+          if (cid) await bridgePost("agent-set-compliance-framework", { clientId: cid, frameworks: checked });
+        };
+      });
+    }
+  }
+
+  function setupAuditLogsFilter() {
+    var view = document.getElementById("view-agent-compliance");
+    if (!view || document.getElementById("vicAuditFilterBar")) return;
+
+    var bar = document.createElement("div");
+    bar.id = "vicAuditFilterBar";
+    bar.className = "mb-3 p-3 rounded-xl bg-slate-900 border border-slate-800 grid grid-cols-1 md:grid-cols-12 gap-2 items-end text-xs";
+    bar.innerHTML =
+      '<div class="md:col-span-4"><label class="text-[10px] text-slate-400 block mb-1">1. Select Client</label><select id="vicAuditClientSel" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"><option value="">All Clients</option></select></div>' +
+      '<div class="md:col-span-3"><label class="text-[10px] text-slate-400 block mb-1">2. Client Stored Document</label><select id="vicAuditDocSel" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"><option value="">All Stored Docs</option></select></div>' +
+      '<div class="md:col-span-2"><label class="text-[10px] text-slate-400 block mb-1">3. From Date</label><input id="vicAuditDateFrom" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" /></div>' +
+      '<div class="md:col-span-2"><label class="text-[10px] text-slate-400 block mb-1">To Date</label><input id="vicAuditDateTo" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" /></div>' +
+      '<div class="md:col-span-1"><button id="vicAuditApplyBtn" type="button" class="w-full py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Filter</button></div>';
+
+    var tableWrap = view.querySelector("table") ? view.querySelector("table").closest("div") : null;
+    if (tableWrap) tableWrap.parentNode.insertBefore(bar, tableWrap);
+    else view.insertBefore(bar, view.children[1] || view.firstChild);
+
+    async function runQuery(refreshDocs) {
+      var cid = document.getElementById("vicAuditClientSel").value;
+      var docType = document.getElementById("vicAuditDocSel").value;
+      var dateFrom = document.getElementById("vicAuditDateFrom").value;
+      var dateTo = document.getElementById("vicAuditDateTo").value;
+      var res = await bridgePost("agent-get-audit-logs", { clientId: cid, docType: docType, dateFrom: dateFrom, dateTo: dateTo }).catch(function() { return null; });
+      if (!res || !res.success) return;
+      if (refreshDocs) {
+        var docSel = document.getElementById("vicAuditDocSel");
+        var opts = res.storedOptions || [];
+        docSel.innerHTML = '<option value="">' + (cid ? (opts.length ? "All Stored Docs (" + opts.length + ")" : "No stored docs") : "All Stored Docs") + '</option>' +
+          opts.map(function(o) { return '<option value="' + o + '">' + o + '</option>'; }).join("");
+      }
+      var tbody = view.querySelector("tbody");
+      var rows = res.logs || [];
+      if (tbody) {
+        tbody.innerHTML = !rows.length
+          ? '<tr><td colspan="7" class="p-4 text-center text-xs text-slate-500">No compliance audit logs match this filter.</td></tr>'
+          : rows.map(function(r) {
+              return '<tr class="border-b border-slate-800/70 text-xs"><td class="p-3 text-slate-300">' + (r.Date || "—") + '</td><td class="p-3 font-mono text-slate-400">' + (r.ClientID || "—") + '</td><td class="p-3 text-white font-medium">' + (r.CompanyName || "—") + '</td><td class="p-3 text-slate-200">' + (r.CheckType || "—") + '</td><td class="p-3"><span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 text-[10px] font-semibold">' + (r.Result || "PASS") + '</span></td><td class="p-3 text-slate-400">' + (r.Notes || "—") + '</td><td class="p-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 text-[10px] font-semibold">' + (r.ComplianceStatus || "COMPLIANT") + '</span></td></tr>';
+            }).join("");
+      }
+    }
+
+    document.getElementById("vicAuditClientSel").onchange = function() { document.getElementById("vicAuditDocSel").value = ""; runQuery(true); };
+    document.getElementById("vicAuditDocSel").onchange = function() { runQuery(false); };
+    document.getElementById("vicAuditApplyBtn").onclick = function() { runQuery(false); };
+
+    bridgePost("agent-get-clients", {}).then(function(res) {
+      var list = (res && (res.data || res.clients)) || [];
+      var sel = document.getElementById("vicAuditClientSel");
+      if (sel) sel.innerHTML = '<option value="">All Clients</option>' + list.map(function(c) {
+        var id = c.ClientID || c.clientId;
+        return '<option value="' + id + '">' + (c.CompanyName || c.companyName || id) + ' (' + id + ')</option>';
+      }).join("");
+      runQuery(true);
+    });
+  }
+
+  document.addEventListener("click", function(e) {
+    var btn = e.target && e.target.closest ? e.target.closest("#vicRefreshPoliciesBtn") : null;
+    if (btn) {
+      btn.disabled = true;
+      bridgePost("agent-refresh-compliance-policies", {}).then(syncAndRenderGlobalFrameworks).finally(function() { btn.disabled = false; });
+    }
+  }, true);
+
+  var obs = new MutationObserver(function() {
+    setupAuditLogsFilter();
+    var fwView = document.getElementById("view-agent-compliance-frameworks");
+    if (fwView && !fwView.classList.contains("hidden") && !fwView.dataset.vicFwSynced) {
+      fwView.dataset.vicFwSynced = "1";
+      syncAndRenderGlobalFrameworks();
+    }
+  });
+  function boot() { setupAuditLogsFilter(); syncAndRenderGlobalFrameworks(); obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
+</script>
+
 </body>
 </html>
 <script>
