@@ -5244,5 +5244,103 @@ document.addEventListener("keydown", function(e) { if (e.key === "Escape") close
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
+
+<div id="vicAcademyModals" style="display:none"></div>
+<script id="vic-academy-payment-and-verify-ui">
+(function(){
+  function injectAcademyTools() {
+    if (document.getElementById("vicAcademyPayModal")) return;
+
+    // 1. Add "Verify Certificate" button in top nav / header if present
+    var navRight = document.querySelector(".navbar .d-flex, header .d-flex, #tab-content-3");
+    if (navRight && !document.getElementById("vicOpenCertVerifyBtn")) {
+      var vBtn = document.createElement("button");
+      vBtn.id = "vicOpenCertVerifyBtn";
+      vBtn.type = "button";
+      vBtn.className = "btn btn-outline-primary btn-sm ms-2";
+      vBtn.innerHTML = '<i class="fa-solid fa-certificate me-1"></i> Verify Certificate';
+      vBtn.onclick = function() {
+        var m = document.getElementById("vicAcademyVerifyModal");
+        if (m) m.style.display = "flex";
+      };
+      navRight.appendChild(vBtn);
+    }
+
+    // 2. Inject Inline Payment Reference Modal + Certificate Verification Modal
+    var wrap = document.createElement("div");
+    wrap.innerHTML =
+      '<div id="vicAcademyPayModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.72);align-items:center;justify-content:center;padding:16px">' +
+        '<div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:20px;box-shadow:0 20px 45px rgba(0,0,0,.3)">' +
+          '<div class="d-flex justify-content-between align-items-center mb-2"><h6 class="fw-bold mb-0">Confirm Course Payment Reference</h6><button type="button" id="vicClosePayModal" class="btn-close"></button></div>' +
+          '<p class="text-muted small mb-3">Select your pending course enrollment and enter your bank transfer or gateway transaction reference.</p>' +
+          '<div class="mb-2"><label class="form-label small fw-semibold">Enrollment / Application ID</label><input id="vicPayAppIdInp" class="form-control form-control-sm" placeholder="e.g. APP-XXXXXX or ENR-XXXXXX" /></div>' +
+          '<div class="mb-3"><label class="form-label small fw-semibold">Payment Reference / Transaction ID</label><input id="vicPayRefInp" class="form-control form-control-sm" placeholder="e.g. FLW-9823741 or Bank Ref" /></div>' +
+          '<div id="vicPayModalMsg" class="small mb-2"></div>' +
+          '<div class="d-flex justify-content-end gap-2"><button type="button" id="vicCancelPayBtn" class="btn btn-light btn-sm">Cancel</button><button type="button" id="vicSubmitPayBtn" class="btn btn-primary btn-sm">Submit Payment Reference</button></div>' +
+        '</div>' +
+      '</div>' +
+      '<div id="vicAcademyVerifyModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.72);align-items:center;justify-content:center;padding:16px">' +
+        '<div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:20px;box-shadow:0 20px 45px rgba(0,0,0,.3)">' +
+          '<div class="d-flex justify-content-between align-items-center mb-2"><h6 class="fw-bold mb-0">Verify Academy Certificate</h6><button type="button" id="vicCloseVerifyModal" class="btn-close"></button></div>' +
+          '<p class="text-muted small mb-2">Enter a certificate code to verify authenticity, student, course, and expiry status.</p>' +
+          '<div class="input-group input-group-sm mb-3"><input id="vicCertCodeInp" class="form-control" placeholder="e.g. VIC-CERT-XXXX" /><button id="vicRunCertVerifyBtn" type="button" class="btn btn-primary">Verify</button></div>' +
+          '<div id="vicCertVerifyResult" class="small"></div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+
+    var payModal = document.getElementById("vicAcademyPayModal");
+    var verModal = document.getElementById("vicAcademyVerifyModal");
+    document.getElementById("vicClosePayModal").onclick = document.getElementById("vicCancelPayBtn").onclick = function() { payModal.style.display = "none"; };
+    document.getElementById("vicCloseVerifyModal").onclick = function() { verModal.style.display = "none"; };
+
+    // Override markPaymentDone to open the mobile-safe modal instead of window.prompt
+    window.markPaymentDone = function(prefillAppId) {
+      if (prefillAppId) document.getElementById("vicPayAppIdInp").value = prefillAppId;
+      document.getElementById("vicPayModalMsg").textContent = "";
+      payModal.style.display = "flex";
+    };
+
+    document.getElementById("vicSubmitPayBtn").onclick = async function() {
+      var btn = this;
+      var appID = (document.getElementById("vicPayAppIdInp").value || "").trim();
+      var reference = (document.getElementById("vicPayRefInp").value || "").trim();
+      var msg = document.getElementById("vicPayModalMsg");
+      if (!appID || !reference) { msg.className = "small mb-2 text-danger"; msg.textContent = "Both Application/Enrollment ID and Payment Reference are required."; return; }
+      btn.disabled = true;
+      try {
+        var res = await callAPI("markPaymentAsDone", { token: window.currentToken || "", appID: appID, enrollmentId: appID, paymentReference: reference });
+        if (res && res.success) {
+          msg.className = "small mb-2 text-success";
+          msg.textContent = "Payment reference submitted! Admin will verify shortly.";
+          if (typeof loadDashboard === "function") loadDashboard();
+          if (typeof loadMyApplications === "function") loadMyApplications();
+          setTimeout(function() { payModal.style.display = "none"; }, 1200);
+        } else {
+          msg.className = "small mb-2 text-danger";
+          msg.textContent = (res && res.message) || "Could not submit payment reference.";
+        }
+      } finally { btn.disabled = false; }
+    };
+
+    document.getElementById("vicRunCertVerifyBtn").onclick = async function() {
+      var btn = this;
+      var code = (document.getElementById("vicCertCodeInp").value || "").trim();
+      var out = document.getElementById("vicCertVerifyResult");
+      if (!code) { out.innerHTML = '<span class="text-danger">Enter a certificate code.</span>'; return; }
+      btn.disabled = true;
+      try {
+        var res = await callAPI("verifyCertificate", { certCode: code, code: code });
+        if (res && res.valid) {
+          out.innerHTML = '<div class="alert alert-success py-2 mb-0"><strong>Valid Certificate (' + res.certCode + ')</strong><br>Student: ' + (res.studentName || "") + '<br>Course: ' + (res.courseName || "") + '<br>Score: ' + (res.score || "Pass") + '</div>';
+        } else {
+          out.innerHTML = '<div class="alert alert-warning py-2 mb-0">' + ((res && res.message) || "Certificate not found or invalid.") + '</div>';
+        }
+      } finally { btn.disabled = false; }
+    };
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", injectAcademyTools); else injectAcademyTools();
+})();
+</script>
 </body>
 </html>
