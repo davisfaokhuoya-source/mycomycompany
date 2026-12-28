@@ -26411,6 +26411,153 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
 </script>
+<script id="vic-payg-rates-timer-and-monitor">
+(function(){
+  async function api(action, payload) {
+    if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
+    var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
+    var tok = localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("adminToken") || "";
+    var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+      body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
+    });
+    return r.json();
+  }
+
+  var timerState = { clientId: "", seconds: 0 };
+  setInterval(function() {
+    var cid = window.SELECTED_CLIENT_ID || "";
+    if (!cid) return;
+    if (timerState.clientId !== cid) { timerState.clientId = cid; timerState.seconds = 0; }
+    if (!document.hidden) timerState.seconds++;
+    var pill = document.getElementById("vicAdminClientTimerPill");
+    if (pill) {
+      var m = Math.floor(timerState.seconds / 60), s = timerState.seconds % 60;
+      pill.textContent = "Client Timer (" + cid + "): " + m + "m " + (s < 10 ? "0" : "") + s + "s — Click to Approve";
+    }
+  }, 1000);
+
+  function mountTimerPill() {
+    var topBar = document.querySelector("header, .sticky.top-0");
+    if (!topBar || document.getElementById("vicAdminClientTimerPill")) return;
+    var btn = document.createElement("button");
+    btn.id = "vicAdminClientTimerPill";
+    btn.type = "button";
+    btn.className = "px-2.5 py-1 rounded-lg bg-slate-900 border border-emerald-700/60 text-emerald-300 text-xs font-mono hover:bg-slate-800";
+    btn.textContent = "Client Timer: Idle";
+    btn.onclick = async function() {
+      var cid = timerState.clientId || window.SELECTED_CLIENT_ID || "";
+      if (!cid) { if (typeof showToast === "function") showToast("Select a client first to track & approve time.", "warning"); return; }
+      var autoMins = Math.max(1, Math.round(timerState.seconds / 60));
+      var adjusted = prompt("Auto-tracked time for " + cid + " is " + autoMins + " min(s). Adjust minutes if needed before approving:", String(autoMins));
+      if (adjusted === null) return;
+      var mins = Math.max(1, Number(adjusted) || autoMins);
+      var res = await api("admin-approve-client-time", { clientId: cid, minutes: mins, notes: "Admin approved session time" });
+      if (res && res.success) { timerState.seconds = 0; if (typeof showToast === "function") showToast(res.message, "success"); }
+    };
+    topBar.appendChild(btn);
+  }
+  function enhanceViews() {
+    mountTimerPill();
+    var rateView = document.getElementById("view-payg-pricing");
+    if (rateView) {
+      rateView.querySelectorAll("table tbody tr").forEach(function(tr) {
+        var tds = tr.querySelectorAll("td");
+        if (tds.length >= 4 && !tr.dataset.vicEditable) {
+          tr.dataset.vicEditable = "1";
+          var keyMatch = (tds[0].textContent || "").match(/[a-z0-9_]{3,}/g);
+          tr.dataset.serviceKey = keyMatch ? keyMatch[keyMatch.length - 1] : tds[0].textContent.trim();
+          var ngnVal = (tds[2].textContent || "").replace(/[^0-9.]/g, "");
+          var usdVal = (tds[3].textContent || "").replace(/[^0-9.]/g, "");
+          tds[2].innerHTML = '<input type="number" step="1" class="vic-rate-ngn w-20 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono" value="' + ngnVal + '" />';
+          tds[3].innerHTML = '<input type="number" step="0.01" class="vic-rate-usd w-20 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono" value="' + usdVal + '" />';
+        }
+      });
+      var tbl = rateView.querySelector("table");
+      if (tbl && !document.getElementById("vicSavePaygRatesBtn")) {
+        var saveBtn = document.createElement("button");
+        saveBtn.id = "vicSavePaygRatesBtn";
+        saveBtn.type = "button";
+        saveBtn.className = "mt-3 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow";
+        saveBtn.textContent = "Save Updated PAYG Rates";
+        saveBtn.onclick = async function() {
+          saveBtn.disabled = true;
+          try {
+            var rates = Array.from(rateView.querySelectorAll("table tbody tr[data-service-key]")).map(function(tr) {
+              return { serviceKey: tr.dataset.serviceKey, ngn: Number((tr.querySelector(".vic-rate-ngn") || {}).value || 0), usd: Number((tr.querySelector(".vic-rate-usd") || {}).value || 0) };
+            });
+            var r = await api("admin-set-payg-rates", { rates: rates });
+            if (typeof showToast === "function") showToast((r && r.message) || "PAYG rates saved.", "success");
+          } finally { saveBtn.disabled = false; }
+        };
+        tbl.parentNode.appendChild(saveBtn);
+      }
+    }
+
+    var prView = document.getElementById("view-pricing");
+    if (prView) {
+      prView.querySelectorAll("option").forEach(function(o) { if (/add-on|assign to client/i.test(o.textContent || "")) o.remove(); });
+      prView.querySelectorAll("h3, h4, div").forEach(function(el) {
+        if (/^(Add-on catalog & prices|Assign plan \+ add-ons to client|\+ Append add-ons)$/i.test((el.textContent || "").trim())) {
+          var card = el.closest("div.bg-slate-900, div.border");
+          if (card) card.style.display = "none";
+        }
+      });
+    }
+
+    var flagsView = document.getElementById("view-monitor-service-flags");
+    if (flagsView) {
+      flagsView.querySelectorAll("div, label, h4").forEach(function(el) {
+        if (/^(PACKAGES & RETAINERS|Operations Starter Package|Operations Growth Package|Operations Enterprise Package|Digital & Social Starter|Digital & Social Growth|Digital & Social Enterprise)$/i.test((el.textContent || "").trim())) {
+          var row = el.closest("div.flex, div.border, label") || el;
+          row.style.display = "none";
+        }
+      });
+    }
+
+    var con = document.getElementById("view-agent-ai-console");
+    if (con) {
+      con.querySelectorAll("select option").forEach(function(o) { if (/Document Generation|Document Design|Proposals/i.test(o.textContent || "")) o.remove(); });
+    }
+  }
+  async function loadMonitorSubViews() {
+    var costView = document.getElementById("view-monitor-costs");
+    if (costView && !costView.classList.contains("hidden") && !costView.dataset.vicLoaded) {
+      costView.dataset.vicLoaded = "1";
+      var cr = await api("agent-cost-report", {}).catch(function() { return null; });
+      if (cr && cr.success) {
+        var box = document.createElement("div");
+        box.className = "mt-3 bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs";
+        var rows = cr.items || [];
+        box.innerHTML = '<div class="font-semibold text-emerald-300 mb-2">Metered PAYG Events: ' + rows.length + ' · Total: ₦' + ((cr.summary && cr.summary.totalNgn) || 0).toLocaleString() + '</div>' +
+          (!rows.length ? '<div class="text-slate-500">No metered usage events recorded yet.</div>' : rows.slice(0, 30).map(function(u) {
+            return '<div class="py-1.5 border-b border-slate-800 flex justify-between"><span>' + (u.clientId || "—") + ' · ' + (u.serviceKey || "usage") + '</span><span class="font-mono text-slate-300">Qty: ' + (u.quantity || 1) + '</span></div>';
+          }).join(""));
+        costView.appendChild(box);
+      }
+    }
+    var jobView = document.getElementById("view-monitor-jobs");
+    if (jobView && !jobView.classList.contains("hidden") && !jobView.dataset.vicLoaded) {
+      jobView.dataset.vicLoaded = "1";
+      var jr = await api("agent-get-job-queue", {}).catch(function() { return null; });
+      var tbody = jobView.querySelector("tbody");
+      if (jr && jr.success && tbody) {
+        var jobs = jr.jobs || [];
+        tbody.innerHTML = !jobs.length
+          ? '<tr><td colspan="5" class="p-4 text-center text-xs text-slate-500">Job queue is clear (0 pending/failed jobs).</td></tr>'
+          : jobs.map(function(j) { return '<tr class="border-b border-slate-800 text-xs"><td class="p-2 font-mono">' + (j.jobId || j.workItemId || "—") + '</td><td class="p-2">' + (j.action || j.type || "job") + '</td><td class="p-2">' + (j.status || "done") + '</td><td class="p-2">' + String(j.createdAt || "").slice(0, 16) + '</td><td class="p-2 text-slate-400">' + (j.error || "OK") + '</td></tr>'; }).join("");
+      }
+    }
+  }
+
+  var t = null;
+  var mo = new MutationObserver(function() { if (t) clearTimeout(t); t = setTimeout(function() { enhanceViews(); loadMonitorSubViews(); }, 120); });
+  function boot() { enhanceViews(); loadMonitorSubViews(); mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
+</script>
+
 </body>
 </html>
 <script>
