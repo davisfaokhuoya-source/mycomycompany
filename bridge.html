@@ -25688,153 +25688,9 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 <style id="vic-hide-inline-edit">
   .vic-row-edit-btn { display: none !important; }
 </style>
-<script id="vic-edit-in-dropdown">
-(function(){
-  function injectEditIntoMoreMenu() {
-    document.querySelectorAll("table tbody tr").forEach(function(tr) {
-      var cells = tr.querySelectorAll("td");
-      if (cells.length < 5) return;
-      var cid = (cells[0].textContent || "").trim();
-      if (!cid.startsWith("CLT-")) return;
-      var actionCell = cells[cells.length - 1];
-      if (!actionCell) return;
 
-      // Remove standalone inline Edit button if present
-      var inlineBtn = actionCell.querySelector(".vic-row-edit-btn");
-      if (inlineBtn) inlineBtn.remove();
 
-      // Find the dropdown menu container inside the row's More menu
-      var menu = actionCell.querySelector("div.absolute, div[class*='dropdown'], ul") ||
-                 Array.from(actionCell.querySelectorAll("div")).find(function(d) {
-                   return d.textContent && d.textContent.includes("Portal") && d.textContent.includes("Deactivate");
-                 });
-      if (!menu || menu.querySelector(".vic-dropdown-edit-item")) return;
 
-      var item = document.createElement("button");
-      item.type = "button";
-      item.className = "vic-dropdown-edit-item w-full text-left px-3 py-2 text-xs text-sky-400 hover:bg-slate-800 flex items-center gap-2 border-b border-slate-800/80 font-medium";
-      item.innerHTML = '<i class="fa-solid fa-pen-to-square w-3.5 text-center"></i> <span>Edit Client</span>';
-      item.onclick = function(ev) {
-        ev.stopPropagation();
-        menu.classList.add("hidden");
-        if (typeof window.openAgentClientEditModal === "function") {
-          window.openAgentClientEditModal(cid);
-        }
-      };
-      menu.insertBefore(item, menu.firstChild);
-    });
-  }
-
-  var obs = new MutationObserver(injectEditIntoMoreMenu);
-  function start() {
-    injectEditIntoMoreMenu();
-    obs.observe(document.body, { childList: true, subtree: true });
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-})();
-</script>
-
-<script id="vic-submit-generate-doc-bg">
-(function(){
-  function installBgSubmit() {
-    window.submitGenerateDocument = async function(event) {
-      if (event && event.preventDefault) event.preventDefault();
-      var sel = document.getElementById("docStudioClientId");
-      var clientId = (sel && sel.value) || window.SELECTED_CLIENT_ID || "";
-      if (!clientId && sel && sel.options) {
-        for (var i = 0; i < sel.options.length; i++) {
-          if (sel.options[i].value && sel.options[i].value.startsWith("CLT-")) {
-            clientId = sel.options[i].value;
-            sel.value = clientId;
-            break;
-          }
-        }
-      }
-      var spec = window.DOC_STUDIO_SPEC || (typeof DOC_STUDIO_SPEC !== "undefined" ? DOC_STUDIO_SPEC : null);
-      if (!clientId) {
-        if (typeof showToast === "function") showToast("Please select a client in Document Studio first.", "error");
-        return;
-      }
-      if (!spec) {
-        if (typeof showToast === "function") showToast("Document specification not loaded. Re-open the document card.", "error");
-        return;
-      }
-
-      var fields = {};
-      var tblState = window.DOC_STUDIO_TABLE_STATE || (typeof DOC_STUDIO_TABLE_STATE !== "undefined" ? DOC_STUDIO_TABLE_STATE : {});
-      (spec.fields || []).forEach(function(fd) {
-        if (fd.type === "table") {
-          fields[fd.key] = tblState[fd.key] ? tblState[fd.key].rows : [];
-        } else {
-          var inp = document.getElementById("genField_" + fd.key);
-          fields[fd.key] = inp ? inp.value : "";
-        }
-      });
-
-      var lang = (document.getElementById("genDocOutputLanguage") || {}).value || "en";
-      var fmt = (document.getElementById("genDocOutputFormat") || {}).value || "docx";
-      fields.outputLanguage = lang;
-      fields.language = lang;
-      fields.format = fmt;
-
-      var label = (spec.label || spec.id) + " [" + fmt.toUpperCase() + "]";
-
-      // Close modal immediately & reset button so admin can keep servicing other clients
-      if (typeof closeGenerateDocumentModal === "function") closeGenerateDocumentModal();
-      var modal = document.getElementById("modalGenerateDocument");
-      if (modal) {
-        modal.classList.add("hidden");
-        modal.querySelectorAll("button").forEach(function(b) {
-          b.disabled = false;
-          if (/generating|loading/i.test(b.textContent || "")) b.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate';
-        });
-      }
-
-      var box = document.getElementById("vicBgDocJobsBanner");
-      if (!box) {
-        box = document.createElement("div");
-        box.id = "vicBgDocJobsBanner";
-        box.className = "fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-sm";
-        document.body.appendChild(box);
-      }
-      var pill = document.createElement("div");
-      pill.className = "bg-slate-900/95 border border-emerald-700/70 text-slate-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
-      pill.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-emerald-400"></i><div class="flex-1"><div class="font-semibold text-emerald-300">Generating in background…</div><div class="text-[11px] text-slate-400">' + label + ' — you can continue working on other clients</div></div>';
-      box.appendChild(pill);
-
-      try {
-        var res = await executeSecureBridgeCall("agent", "agent-catalog-document", {
-          clientId: clientId,
-          docId: spec.id,
-          format: fmt,
-          outputFormat: fmt,
-          fields: fields
-        });
-        if (res && res.success) {
-          var url = res.url || res.docUrl || res.DocURL || "";
-          pill.className = "bg-emerald-950/95 border border-emerald-500 text-emerald-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
-          pill.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i><div class="flex-1"><div class="font-semibold">Ready: ' + label + '</div><div class="text-[11px] text-emerald-300 mt-0.5">' +
-            (url ? '<a href="' + url + '" target="_blank" class="underline font-semibold">Download ' + fmt.toUpperCase() + '</a> · ' : '') +
-            'Queued in Pending Approvals</div></div><button onclick="this.parentElement.remove()" class="text-emerald-300 hover:text-white font-bold px-1">&times;</button>';
-          if (typeof showToast === "function") showToast("Generated: " + (res.title || label), "success");
-          if (typeof loadAgentApprovals === "function") loadAgentApprovals();
-          setTimeout(function() { if (pill && pill.parentElement) pill.remove(); }, 20000);
-        } else {
-          pill.className = "bg-red-950/95 border border-red-600 text-red-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
-          pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i><div class="flex-1"><div class="font-semibold">Failed: ' + label + '</div><div class="text-[11px] text-red-300">' + ((res && res.message) || "Generation failed") + '</div></div><button onclick="this.parentElement.remove()" class="text-red-300 hover:text-white font-bold px-1">&times;</button>';
-          if (typeof showToast === "function") showToast((res && res.message) || "Generation failed.", "error");
-        }
-      } catch (e) {
-        pill.className = "bg-red-950/95 border border-red-600 text-red-100 text-xs rounded-xl px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5";
-        pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i><div class="flex-1"><div class="font-semibold">Error: ' + label + '</div><div class="text-[11px] text-red-300">' + e.message + '</div></div><button onclick="this.parentElement.remove()" class="text-red-300 hover:text-white font-bold px-1">&times;</button>';
-        if (typeof showToast === "function") showToast("Generation error: " + e.message, "error");
-      }
-    };
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", installBgSubmit); else installBgSubmit();
-  setTimeout(installBgSubmit, 500);
-})();
-</script>
 
 <script id="vic-studio-direct-submit">
 (function(){
@@ -25856,7 +25712,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
         }
       }
     }
-    if (!clientId) clientId = "CLT-274FEE6EE928";
+    if (!clientId) { if (typeof showToast === "function") showToast("Please select a client first.", "error"); return; }
 
     // 2. Resolve docId & label directly from modal header (#genDocSubtitle / #genDocTitle)
     var subTxt = (document.getElementById("genDocSubtitle") || {}).textContent || "";
@@ -26186,75 +26042,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 })();
 </script>
 
-<script id="vic-global-compliance-admin-ui">
-(function(){
-  function enhanceComplianceFrameworksView() {
-    var view = document.getElementById("view-agent-compliance-frameworks");
-    if (!view || document.getElementById("vicGlobalPolicyBanner")) return;
 
-    var banner = document.createElement("div");
-    banner.id = "vicGlobalPolicyBanner";
-    banner.className = "mb-3 p-3 rounded-xl bg-slate-900 border border-sky-800/60 flex flex-wrap items-center justify-between gap-2 text-xs";
-    banner.innerHTML =
-      '<div><div class="font-semibold text-sky-300 flex items-center gap-1.5"><i class="fa-solid fa-globe"></i> Global Corporate &amp; Regulatory Baseline · <span id="vicPolicyVerSpan" class="font-mono text-emerald-400">Syncing…</span></div>' +
-      '<div id="vicPolicySummarySpan" class="text-[11px] text-slate-400 mt-0.5">Covers every country &amp; universal corporate filings (Incorporation, Tax/TIN/EIN/VAT, UBO/AML, NDPA/GDPR/CCPA, Audited Accounts, Sector Licenses) on Pay-As-You-Go.</div></div>' +
-      '<button id="vicRefreshPoliciesBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white font-semibold shrink-0"><i class="fa-solid fa-arrows-rotate"></i> Sync Global Policies</button>';
-
-    var gridContainer = view.querySelector(".grid") || view;
-    gridContainer.parentNode.insertBefore(banner, gridContainer);
-
-    async function loadGlobalFrameworks() {
-      if (typeof executeSecureBridgeCall !== "function") return;
-      var sel = view.querySelector("select");
-      var cid = (sel && sel.value) || window.SELECTED_CLIENT_ID || "";
-      var res = await executeSecureBridgeCall("agent", "agent-get-compliance-frameworks", { clientId: cid });
-      if (!res || !res.success) return;
-      if (res.policyFeed) {
-        var vs = document.getElementById("vicPolicyVerSpan");
-        var ss = document.getElementById("vicPolicySummarySpan");
-        if (vs) vs.textContent = res.policyFeed.policyVersion || "ACTIVE";
-        if (ss && res.policyFeed.summary) ss.textContent = res.policyFeed.summary;
-      }
-      if (Array.isArray(res.frameworks) && gridContainer && gridContainer.classList.contains("grid")) {
-        gridContainer.innerHTML = res.frameworks.map(function(f) {
-          return '<label class="flex items-start gap-2 p-2.5 rounded-lg bg-slate-950/90 border border-slate-800 hover:border-slate-700 cursor-pointer text-xs">' +
-            '<input type="checkbox" data-vic-fw-id="' + f.id + '" ' + (f.enabled ? "checked" : "") + ' class="mt-0.5 rounded border-slate-600 text-emerald-500" />' +
-            '<div><div class="text-slate-100 font-medium leading-snug">' + f.label + '</div>' +
-            '<div class="text-[10px] text-sky-400 mt-0.5">' + f.region + ' · Pay-As-You-Go</div></div>' +
-          '</label>';
-        }).join("");
-
-        gridContainer.querySelectorAll("input[data-vic-fw-id]").forEach(function(cb) {
-          cb.onchange = async function() {
-            var checked = Array.from(gridContainer.querySelectorAll("input[data-vic-fw-id]:checked")).map(function(x) { return x.getAttribute("data-vic-fw-id"); });
-            if (cid) await executeSecureBridgeCall("agent", "agent-set-compliance-framework", { clientId: cid, frameworks: checked });
-          };
-        });
-      }
-    }
-
-    document.getElementById("vicRefreshPoliciesBtn").onclick = async function() {
-      var btn = this;
-      btn.disabled = true;
-      btn.textContent = "Syncing...";
-      try {
-        await executeSecureBridgeCall("agent", "agent-refresh-compliance-policies", {});
-        await loadGlobalFrameworks();
-        if (typeof showToast === "function") showToast("Global regulatory policy baseline updated.", "success");
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> Sync Global Policies';
-      }
-    };
-
-    setTimeout(loadGlobalFrameworks, 500);
-  }
-
-  var obs = new MutationObserver(enhanceComplianceFrameworksView);
-  function start() { enhanceComplianceFrameworksView(); obs.observe(document.body, { childList: true, subtree: true }); }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-})();
-</script>
 <script id="vic-audit-filter-and-sync-fix">
 (function(){
   async function bridgePost(action, payload) {
@@ -26521,6 +26309,105 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 
   var mo = new MutationObserver(function() { enhanceSelects(); guardAiConsole(); });
   function boot() { enhanceSelects(); guardAiConsole(); mo.observe(document.body, { childList: true, subtree: true }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
+</script>
+
+<script id="vic-unified-bridge-controller">
+(function(){
+  const OAUTH_AND_PLATFORM_KEYS = [
+    ["META_APP_ID", "META_APP_ID (Social — Meta/FB App ID)"],
+    ["META_APP_SECRET", "META_APP_SECRET (Social — Meta/FB App Secret)"],
+    ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_ID (Social — Instagram App ID)"],
+    ["INSTAGRAM_APP_SECRET", "INSTAGRAM_APP_SECRET (Social — Instagram App Secret)"],
+    ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_KEY (Social — TikTok Client Key)"],
+    ["TIKTOK_CLIENT_SECRET", "TIKTOK_CLIENT_SECRET (Social — TikTok Client Secret)"],
+    ["TIKTOK_BUSINESS_CLIENT_KEY", "TIKTOK_BUSINESS_CLIENT_KEY (Social — TikTok Biz Key)"],
+    ["TIKTOK_BUSINESS_CLIENT_SECRET", "TIKTOK_BUSINESS_CLIENT_SECRET (Social — TikTok Biz Secret)"],
+    ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_ID (Social — LinkedIn Client ID)"],
+    ["LINKEDIN_CLIENT_SECRET", "LINKEDIN_CLIENT_SECRET (Social — LinkedIn Client Secret)"],
+    ["X_CLIENT_ID", "X_CLIENT_ID (Social — X/Twitter Client ID)"],
+    ["X_CLIENT_SECRET", "X_CLIENT_SECRET (Social — X/Twitter Client Secret)"],
+    ["THREADS_APP_ID", "THREADS_APP_ID (Social — Threads App ID)"],
+    ["THREADS_APP_SECRET", "THREADS_APP_SECRET (Social — Threads App Secret)"],
+    ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_ID (OAuth — Google/YouTube/Gmail ID)"],
+    ["GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_CLIENT_SECRET (OAuth — Google/YouTube/Gmail Secret)"],
+    ["MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_ID (OAuth — Microsoft 365 Client ID)"],
+    ["MICROSOFT_CLIENT_SECRET", "MICROSOFT_CLIENT_SECRET (OAuth — Microsoft 365 Client Secret)"],
+    ["HUBSPOT_CLIENT_ID", "HUBSPOT_CLIENT_ID (CRM — HubSpot Client ID)"],
+    ["HUBSPOT_CLIENT_SECRET", "HUBSPOT_CLIENT_SECRET (CRM — HubSpot Client Secret)"],
+    ["ZOHO_CLIENT_ID", "ZOHO_CLIENT_ID (CRM — Zoho Client ID)"],
+    ["ZOHO_CLIENT_SECRET", "ZOHO_CLIENT_SECRET (CRM — Zoho Client Secret)"],
+    ["SALESFORCE_CLIENT_ID", "SALESFORCE_CLIENT_ID (CRM — Salesforce Client ID)"],
+    ["SALESFORCE_CLIENT_SECRET", "SALESFORCE_CLIENT_SECRET (CRM — Salesforce Client Secret)"],
+    ["WHATSAPP_APP_SECRET", "WHATSAPP_APP_SECRET (Comms — WhatsApp Cloud App Secret)"],
+    ["WHATSAPP_VERIFY_TOKEN", "WHATSAPP_VERIFY_TOKEN (Comms — WhatsApp Verify Token)"],
+    ["OPENAI_API_KEY", "OPENAI_API_KEY (AI — OpenAI)"],
+    ["ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY (AI — Anthropic Claude)"],
+    ["GEMINI_API_KEY", "GEMINI_API_KEY (AI — Google Gemini)"],
+    ["DEEPSEEK_API_KEY", "DEEPSEEK_API_KEY (AI — DeepSeek)"],
+    ["GROQ_API_KEY", "GROQ_API_KEY (AI — Groq)"],
+    ["XAI_API_KEY", "XAI_API_KEY (AI — xAI Grok)"],
+    ["PAYSTACK_SECRET_KEY", "PAYSTACK_SECRET_KEY (Billing — Paystack)"],
+    ["FLUTTERWAVE_SECRET_KEY", "FLUTTERWAVE_SECRET_KEY (Billing — Flutterwave)"],
+    ["RESEND_API_KEY", "RESEND_API_KEY (Email — Resend)"],
+    ["SENDGRID_API_KEY", "SENDGRID_API_KEY (Email — SendGrid)"],
+    ["SMTP_PASS", "SMTP_PASS (Email — SMTP Password)"],
+    ["APOLLO_API_KEY", "APOLLO_API_KEY (Leads — Apollo)"],
+    ["TWILIO_AUTH_TOKEN", "TWILIO_AUTH_TOKEN (Comms — Twilio)"],
+    ["JWT_SECRET", "JWT_SECRET (Platform — JWT)"],
+    ["ENCRYPTION_KEY", "ENCRYPTION_KEY (Platform — Encryption)"]
+  ];
+
+  function populateOAuthSecretKeys() {
+    var sel = document.getElementById("secretKeySelect") || document.querySelector("#view-platform-secrets select");
+    if (!sel || sel.dataset.vicOauthLoaded) return;
+    sel.dataset.vicOauthLoaded = "1";
+    sel.innerHTML = '<option value="">Select a secret key…</option>' +
+      OAUTH_AND_PLATFORM_KEYS.map(function(pair) {
+        return '<option value="' + pair[0] + '">' + pair[1] + '</option>';
+      }).join("");
+  }
+
+  function runSinglePass() {
+    populateOAuthSecretKeys();
+
+    // Remove deprecated options/views & master test rows
+    document.querySelectorAll('option[value="agent-va-clients"], [data-target-view="agent-va-clients"], #view-agent-va-clients, option[value="agent-addons"], [data-target-view="agent-addons"], #view-agent-addons, option[value="career-teams"], [data-target-view="career-teams"], #view-career-teams').forEach(function(el) { el.remove(); });
+
+    document.querySelectorAll("table tbody tr").forEach(function(tr) {
+      var cells = tr.querySelectorAll("td");
+      if (cells.length < 5) return;
+      var cid = (cells[0].textContent || "").trim();
+      var cname = (cells[1].textContent || "").trim();
+      if (/^master$/i.test(cid) || /^the victorias$/i.test(cname)) { tr.remove(); return; }
+      if (!cid.startsWith("CLT-")) return;
+      var actionCell = cells[cells.length - 1];
+      var menu = actionCell && (actionCell.querySelector("div.absolute, div[class*='dropdown'], ul") || Array.from(actionCell.querySelectorAll("div")).find(function(d) { return d.textContent && d.textContent.includes("Portal"); }));
+      if (menu && !menu.querySelector(".vic-dropdown-edit-item")) {
+        var item = document.createElement("button");
+        item.type = "button";
+        item.className = "vic-dropdown-edit-item w-full text-left px-3 py-2 text-xs text-sky-400 hover:bg-slate-800 flex items-center gap-2 border-b border-slate-800/80 font-medium";
+        item.innerHTML = '<i class="fa-solid fa-pen-to-square w-3.5 text-center"></i> <span>Edit Client</span>';
+        item.onclick = function(ev) {
+          ev.stopPropagation();
+          menu.classList.add("hidden");
+          if (typeof openAgentEditClientInfoModal === "function") openAgentEditClientInfoModal(cid);
+        };
+        menu.insertBefore(item, menu.firstChild);
+      }
+    });
+  }
+
+  var timer = null;
+  var mo = new MutationObserver(function() {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(runSinglePass, 120);
+  });
+  function boot() {
+    runSinglePass();
+    mo.observe(document.body, { childList: true, subtree: true });
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
 </script>
