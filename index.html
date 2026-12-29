@@ -5413,6 +5413,48 @@ window.openReviewModal = function() {
   if (sec) sec.scrollIntoView({ behavior: "smooth" });
 };
 </script>
+
+<section id="vicDynamicCareerServicesSection" style="display:none;max-width:1120px;margin:48px auto;padding:0 20px">
+  <div style="text-align:center;margin-bottom:24px">
+    <h2 style="font-size:1.75rem;font-weight:700;color:#f8fafc;margin-bottom:6px">Corporate Registrations &amp; Compliance Filings</h2>
+    <p style="color:#94a3b8;font-size:0.95rem">Direct CAC, SCUML, and statutory compliance processing on transparent Pay-As-You-Go pricing.</p>
+  </div>
+  <div id="vicDynamicCareerServicesGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px"></div>
+</section>
+<script id="vic-homepage-career-services-sync">
+(function(){
+  async function loadPublicCareerServices() {
+    var sec = document.getElementById("vicDynamicCareerServicesSection");
+    var grid = document.getElementById("vicDynamicCareerServicesGrid");
+    if (!sec || !grid) return;
+    try {
+      var res = await fetch("https://thevictorias.com.ng");
+      var data = await res.json();
+      var items = (data && Array.isArray(data.services)) ? data.services.filter(function(s) { return s && s.visible !== false; }) : [];
+      if (!items.length) {
+        sec.style.display = "none";
+        return;
+      }
+      grid.innerHTML = items.map(function(s) {
+        var ngn = Number(s.ngn || 0);
+        var usd = Number(s.usd || 0);
+        var priceHtml = ngn > 0 ? ("₦" + ngn.toLocaleString() + (usd > 0 ? (" / $" + usd) : "")) : (usd > 0 ? ("$" + usd) : "Contact for Quote");
+        return '<div style="background:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:20px;display:flex;flex-direction:column;justify-content:space-between">' +
+          '<div><h3 style="color:#f8fafc;font-size:1.05rem;font-weight:700;margin:0 0 8px">' + String(s.title || "").replace(/</g, "&lt;") + '</h3>' +
+          '<p style="color:#94a3b8;font-size:0.875rem;line-height:1.5;margin:0 0 14px">' + String(s.description || "").replace(/</g, "&lt;") + '</p></div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #1e293b;padding-top:12px">' +
+            '<span style="color:#34d399;font-weight:700;font-family:monospace;font-size:0.95rem">' + priceHtml + '</span>' +
+            '<a href="interest.html" style="background:#059669;color:#fff;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:0.8rem;font-weight:600">Request</a>' +
+          '</div></div>';
+      }).join("");
+      sec.style.display = "block";
+    } catch (_) {
+      sec.style.display = "none";
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", loadPublicCareerServices); else loadPublicCareerServices();
+})();
+</script>
 </body>
 
 </html>
