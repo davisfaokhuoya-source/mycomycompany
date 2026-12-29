@@ -26574,11 +26574,11 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   }
 
   function patchAllScreens() {
-    // A. Rename any remaining "Add-ons, FX & career prices" labels & stuck "Loading pricing catalog..."
+    // A. Rename any remaining "FX & Career Prices" labels & stuck "Loading pricing catalog..."
     document.querySelectorAll("a, button, span, div, p, option").forEach(function(el) {
       if (el.children.length > 0) return;
       var t = (el.textContent || "").trim();
-      if (t === "Add-ons, FX & career prices") el.textContent = "PAYG Rates, FX & Career Prices";
+      if (t === "FX & Career Prices") el.textContent = "PAYG Rates, FX & Career Prices";
       if (t.includes("Loading pricing catalog...")) el.textContent = "Ready — Pay-As-You-Go active (Zero subscription tiers or add-ons).";
       if (t.includes("Ready — 12 add-ons")) el.textContent = t.replace(/Ready — d+ add-ons,?/i, "Ready — Pay-As-You-Go,");
       if (t === "month" && el.closest("#view-payg-pricing")) el.textContent = "per active cycle (PAYG)";
@@ -26669,6 +26669,48 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
+
+<script id="vic-delete-legacy-pricing-panels">
+(function(){
+  function purgeLegacyPricing() {
+    // 1. Rename sidebar & breadcrumb text even when button/link has child icon elements
+    document.querySelectorAll("button, a, span, div").forEach(function(el) {
+      if (el.textContent && el.textContent.trim() === "Add-ons, FX & career prices") {
+        el.innerHTML = el.innerHTML.replace("Add-ons, FX &amp; career prices", "FX &amp; Career Prices").replace("Add-ons, FX & career prices", "FX & Career Prices");
+      }
+    });
+
+    var pr = document.getElementById("view-pricing");
+    if (!pr) return;
+
+    // 2. Remove legacy options from Section select & switch to Unit rates / Career Hub prices
+    var secSel = pr.querySelector("select");
+    if (secSel) {
+      Array.from(secSel.options).forEach(function(o) {
+        if (/assign|add-on/i.test(o.value + " " + o.textContent)) o.remove();
+      });
+      if (!secSel.dataset.vicSwitched && secSel.options.length) {
+        secSel.dataset.vicSwitched = "1";
+        secSel.selectedIndex = 0;
+        secSel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+
+    // 3. Delete Assign plan + add-ons panel, Append add-ons block, and Add-on catalog panel directly
+    pr.querySelectorAll("h3, h4, div").forEach(function(el) {
+      var txt = (el.textContent || "").trim();
+      if (/^(Assign plan + add-ons to client|+ Append add-ons (tick + quantity to ADD)|Add-on catalog & prices)$/i.test(txt)) {
+        var panel = el.closest("div.bg-slate-900, div.border.border-slate-800, div.space-y-4") || el.parentElement;
+        if (panel && panel !== pr) panel.remove();
+      }
+    });
+  }
+
+  var obs = new MutationObserver(purgeLegacyPricing);
+  function boot() { purgeLegacyPricing(); obs.observe(document.body, { childList: true, subtree: true }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
 </script>
 </body>
