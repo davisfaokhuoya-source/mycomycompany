@@ -26720,7 +26720,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
     if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
     var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
     var tok = localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("adminToken") || "";
-    var r = await fetch(url.replace(//+$/, "") + "/v1/bridge", {
+    var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
       body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
@@ -26731,26 +26731,25 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   function mountCareerCrud() {
     var pr = document.getElementById("view-pricing");
     if (!pr || document.getElementById("vicCareerCrudPanel")) return;
-
     var anchor = Array.from(pr.querySelectorAll("div")).find(function(d) {
-      return d.textContent && d.textContent.includes("CAREER HUB — CAC & COMPLIANCE PRICES");
+      return d.textContent && d.textContent.indexOf("CAREER HUB") !== -1;
     });
     var container = anchor ? (anchor.closest("div.bg-slate-900, div.border") || anchor.parentElement) : pr;
 
     var panel = document.createElement("div");
     panel.id = "vicCareerCrudPanel";
     panel.className = "mt-3 space-y-3 text-xs";
-    panel.innerHTML =
-      '<div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end bg-slate-950/90 p-3 rounded-lg border border-slate-800">' +
-        '<input type="hidden" id="vicChEditId" value="" />' +
-        '<div class="md:col-span-3"><label class="text-[10px] text-slate-400 block mb-1">Service Title (e.g. CAC Registration)</label><input id="vicChTitle" type="text" placeholder="CAC Company Registration" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>' +
-        '<div class="md:col-span-4"><label class="text-[10px] text-slate-400 block mb-1">Short Description</label><input id="vicChDesc" type="text" placeholder="Full CAC incorporation & status report" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>' +
-        '<div class="md:col-span-2"><label class="text-[10px] text-slate-400 block mb-1">Price (NGN)</label><input id="vicChNgn" type="number" placeholder="75000" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white font-mono" /></div>' +
-        '<div class="md:col-span-1"><label class="text-[10px] text-slate-400 block mb-1">USD</label><input id="vicChUsd" type="number" step="0.01" placeholder="60" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white font-mono" /></div>' +
-        '<div class="md:col-span-2 flex gap-1"><button id="vicChSaveBtn" type="button" class="w-full py-1.5 px-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Add / Save</button><button id="vicChResetBtn" type="button" class="py-1.5 px-2 rounded bg-slate-800 text-slate-300" title="Clear">✕</button></div>' +
-      '</div>' +
-      '<div id="vicChRowsList" class="space-y-2"></div>';
-
+    panel.innerHTML = [
+      '<div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end bg-slate-950/90 p-3 rounded-lg border border-slate-800">',
+      '<input type="hidden" id="vicChEditId" value="" />',
+      '<div class="md:col-span-3"><label class="text-[10px] text-slate-400 block mb-1">Service Title (e.g. CAC Registration)</label><input id="vicChTitle" type="text" placeholder="CAC Company Registration" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>',
+      '<div class="md:col-span-4"><label class="text-[10px] text-slate-400 block mb-1">Short Description</label><input id="vicChDesc" type="text" placeholder="Full CAC incorporation & status report" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>',
+      '<div class="md:col-span-2"><label class="text-[10px] text-slate-400 block mb-1">Price (NGN)</label><input id="vicChNgn" type="number" placeholder="75000" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white font-mono" /></div>',
+      '<div class="md:col-span-1"><label class="text-[10px] text-slate-400 block mb-1">USD</label><input id="vicChUsd" type="number" step="0.01" placeholder="60" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white font-mono" /></div>',
+      '<div class="md:col-span-2 flex gap-1"><button id="vicChSaveBtn" type="button" class="w-full py-1.5 px-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Add / Save</button><button id="vicChResetBtn" type="button" class="py-1.5 px-2 rounded bg-slate-800 text-slate-300">Clear</button></div>',
+      '</div>',
+      '<div id="vicChRowsList" class="space-y-2"></div>'
+    ].join("");
     container.appendChild(panel);
 
     async function loadRows() {
@@ -26761,168 +26760,72 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       Array.from(container.querySelectorAll("div, p")).forEach(function(el) {
         if ((el.textContent || "").trim() === "No Career Hub services found.") el.style.display = "none";
       });
-      list.innerHTML = !rows.length
-        ? '<div class="text-slate-500 text-[11px] py-2">No Career Hub services added yet. When empty or all hidden, this section stays completely hidden on www.thevictorias.com.ng.</div>'
-        : rows.map(function(r) {
-            return '<div class="p-3 rounded-lg bg-slate-950 border ' + (r.visible ? 'border-emerald-800/60' : 'border-slate-800 opacity-75') + ' flex flex-wrap items-center justify-between gap-2">' +
-              '<div class="flex-1 min-w-[200px]"><div class="font-semibold text-white">' + r.title + ' <span class="ml-2 font-mono text-emerald-400">₦' + Number(r.ngn || 0).toLocaleString() + '</span> <span class="text-slate-400 font-mono">(
-</html>
-<script>
-async function vicRemoveAdminDept() {
-  const email = (document.getElementById("vicStaffDeptEmail") || {}).value;
-  if (!email || !confirm("Remove " + email + " from their assigned department?")) return;
-  const res = await executeSecureBridgeCall("agent", "admin-admin-dept-remove", { email });
-  if (!res || !res.success) return alert((res && res.message) || "Failed");
-  if (typeof vicLoadAdminEmails === "function") vicLoadAdminEmails(true);
-}
-async function vicRunSystemHealth() {
-  const box = document.getElementById("vicSystemHealthBox");
-  if (box) box.innerHTML = "<div class=\"text-slate-400\">Running full-system diagnostic across DB, Email, Security &amp; AI Workforce...</div>";
-  const res = await executeSecureBridgeCall("agent", "system-health-check", {});
-  const rep = res && res.report;
-  if (!box || !rep) return;
-  const badge = rep.overallScore >= 90 ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : "bg-amber-500/20 text-amber-300 border-amber-500/40";
-  const items = (rep.findings || []).map(f => "<div class=\"bg-slate-950 border border-slate-800 rounded p-2\"><div class=\"font-semibold text-white\">" + (f.status === "healthy" ? "🟢" : "🟡") + " " + f.area + "</div><div class=\"text-[11px] text-slate-400\">" + f.detail + "</div></div>").join("");
-  box.innerHTML = "<div class=\"space-y-2\"><div class=\"flex flex-wrap items-center justify-between gap-2\"><span>Auditor: <strong class=\"text-white\">" + rep.auditor + "</strong></span><span class=\"px-2.5 py-0.5 rounded border font-mono text-[11px] font-bold " + badge + "\">SYSTEM HEALTH: " + rep.overallScore + "% (" + rep.grade + ")</span></div><div class=\"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2\">" + items + "</div></div>";
-}
-async function vicScanSelfImprovements() {
-  const box = document.getElementById("vicSelfImproveBox");
-  if (box) box.innerHTML = "<div class=\"text-slate-400\">Scanning telemetry &amp; loading sandbox proposals...</div>";
-  const res = await executeSecureBridgeCall("agent", "self-improve-scan", {});
-  const rows = (res && res.proposals) || [];
-  window._vicImproveProps = rows;
-  if (!box) return;
-  if (!rows.length) { box.innerHTML = "<div class=\"text-slate-500\">No active improvement proposals.</div>"; return; }
-  box.innerHTML = rows.map((p, i) => {
-    const sb = p.sandboxReport;
-    const badge = p.status === "sandbox_verified" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : (p.status === "promoted" ? "bg-sky-500/20 text-sky-300 border-sky-500/40" : (p.status === "rejected" || p.status === "sandbox_failed" ? "bg-red-500/20 text-red-300 border-red-500/40" : "bg-amber-500/20 text-amber-300 border-amber-500/40"));
-    const verdictHtml = sb && sb.qaVerdict ? ("<div class=\"px-2.5 py-1.5 rounded text-[11px] font-semibold " + (sb.recommendApproval ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" : "bg-red-500/20 text-red-300 border border-red-500/40") + "\">" + String(sb.qaVerdict).replace(/</g, "&lt;") + "</div>") : "";
-    const checksHtml = sb && Array.isArray(sb.checks) ? ("<div class=\"bg-slate-950 border border-slate-800 rounded p-2 text-[11px] space-y-0.5\">" + sb.checks.map(c => "<div>" + (c.passed ? "✅" : "❌") + " <strong>" + c.name + ":</strong> " + String(c.detail || "").replace(/</g, "&lt;") + "</div>").join("") + "</div>") : "";
-    let btns = "";
-    if (p.status === "proposed" || p.status === "sandbox_failed") {
-      btns = "<div class=\"flex gap-1.5 pt-1\"><button type=\"button\" onclick=\"vicRunSandboxProp(" + i + ")\" class=\"px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold\">1. Run Sandbox Verification</button><button type=\"button\" onclick=\"vicDecideSandboxProp(" + i + ", 'reject')\" class=\"px-2.5 py-1 rounded bg-slate-800 hover:bg-red-900/60 text-slate-300 text-[11px]\">Reject</button></div>";
-    } else if (p.status === "sandbox_verified") {
-      btns = "<div class=\"flex gap-1.5 pt-1\"><button type=\"button\" onclick=\"vicDecideSandboxProp(" + i + ", 'approve')\" class=\"px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold\">2. Approve &amp; Promote Live</button><button type=\"button\" onclick=\"vicDecideSandboxProp(" + i + ", 'reject')\" class=\"px-2.5 py-1 rounded bg-slate-800 hover:bg-red-900/60 text-slate-300 text-[11px]\">Reject</button></div>";
-    }
-    return "<div class=\"border border-slate-800 rounded-lg p-3 bg-slate-950 space-y-1.5\"><div class=\"flex justify-between items-center gap-2\"><span class=\"font-bold text-white\">" + String(p.title || "").replace(/</g, "&lt;") + "</span><span class=\"text-[10px] px-2 py-0.5 rounded border uppercase font-mono " + badge + "\">" + p.status + "</span></div><div class=\"text-[11px] text-slate-300\">" + String(p.problemDetected || "").replace(/</g, "&lt;") + "</div>" + verdictHtml + checksHtml + btns + "</div>";
-  }).join("");
-}
-async function vicRunSandboxProp(idx) {
-  const p = (window._vicImproveProps || [])[idx]; if (!p) return;
-  const res = await executeSecureBridgeCall("agent", "self-improve-sandbox", { id: p._id });
-  if (!res || !res.success) return alert((res && res.message) || "Sandbox run failed");
-  vicScanSelfImprovements();
-}
-async function vicDecideSandboxProp(idx, decision) {
-  const p = (window._vicImproveProps || [])[idx]; if (!p) return;
-  const res = await executeSecureBridgeCall("agent", "self-improve-decide", { id: p._id, decision });
-  if (!res || !res.success) return alert((res && res.message) || "Action failed");
-  if (res.message) alert(res.message);
-  vicScanSelfImprovements();
-}
-async function vicScanAiStaffing() {
-  const box = document.getElementById("vicAiStaffingRecsBox");
-  if (box) box.innerHTML = "<div class=\"text-slate-400\">Analyzing department workload &amp; AI worker KPIs...</div>";
-  const mb = await executeSecureBridgeCall("agent", "admin-email-mailbox", {});
-  const sc = document.getElementById("vicSuperExecAiCard");
-  const localSuper = /super|owner/i.test(String(localStorage.getItem("adminRole") || sessionStorage.getItem("adminRole") || "")); if (sc && ((mb && mb.isSuperAdmin) || localSuper)) sc.classList.remove("hidden");
-  const res = await executeSecureBridgeCall("agent", "agent-ai-staffing-scan", {});
-  const rows = (res && res.recommendations) || [];
-  window._vicAiRecs = rows;
-  if (!box) return;
-  if (!rows.length) { box.innerHTML = "<div class=\"text-slate-500\">No pending employ/fire recommendations.</div>"; return; }
-  box.innerHTML = rows.map((r, i) => {
-    const badge = r.actionType === "fire" ? "bg-red-500/20 text-red-300 border-red-500/40" : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
-    const controls = r.status === "pending"
-      ? ("<div class=\"flex flex-wrap gap-1.5 pt-2\"><button type=\"button\" onclick=\"vicDecideAiRec(" + i + ", 'approve')\" class=\"px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold\">Approve</button><button type=\"button\" onclick=\"vicEditApproveAiRec(" + i + ")\" class=\"px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-semibold\">Edit then Approve</button><button type=\"button\" onclick=\"vicDecideAiRec(" + i + ", 'reject')\" class=\"px-2.5 py-1 rounded bg-slate-800 hover:bg-red-900/60 text-slate-300 text-[11px]\">Reject</button></div>")
-      : ("<div class=\"text-[11px] uppercase font-mono text-slate-400 pt-1\">Status: " + r.status + "</div>");
-    return "<div class=\"border border-slate-800 rounded-lg p-3 bg-slate-950 space-y-1\"><div class=\"flex justify-between items-center\"><span class=\"font-bold text-white\">" + String(r.candidateName || "").replace(/</g, "&lt;") + "</span><span class=\"text-[10px] px-2 py-0.5 rounded border uppercase font-bold " + badge + "\">" + r.actionType + " · " + r.departmentId + "</span></div><div class=\"text-[11px] text-amber-300\">Personality: " + String(r.personality || "").replace(/</g, "&lt;") + "</div><div class=\"text-[11px] text-sky-300\">Qualifications: " + String(r.qualifications || "").replace(/</g, "&lt;") + "</div><div class=\"text-[11px] text-slate-300\">Reason: " + String(r.reason || "").replace(/</g, "&lt;") + "</div>" + controls + "</div>";
-  }).join("");
-}
-async function vicDecideAiRec(idx, decision, overrides) {
-  const r = (window._vicAiRecs || [])[idx]; if (!r) return;
-  const res = await executeSecureBridgeCall("agent", "agent-ai-staffing-decide", Object.assign({ id: r._id, decision }, overrides || {}));
-  if (!res || !res.success) return alert((res && res.message) || "Action failed");
-  vicScanAiStaffing();
-}
-function vicEditApproveAiRec(idx) {
-  const r = (window._vicAiRecs || [])[idx]; if (!r) return;
-  const candidateName = prompt("Edit AI Worker Name:", r.candidateName || ""); if (candidateName === null) return;
-  const personality = prompt("Edit Personality:", r.personality || ""); if (personality === null) return;
-  const qualifications = prompt("Edit Qualifications:", r.qualifications || ""); if (qualifications === null) return;
-  const departmentId = prompt("Edit Department:", r.departmentId || "delivery"); if (departmentId === null) return;
-  vicDecideAiRec(idx, "edit_approve", { candidateName, personality, qualifications, departmentId });
-}
-async function vicRunSuperExecAi() {
-  const promptText = (document.getElementById("vicSuperAiPrompt") || {}).value.trim();
-  const out = document.getElementById("vicSuperAiOutput");
-  if (!promptText || !out) return;
-  out.classList.remove("hidden");
-  out.innerHTML = "<div class=\"text-amber-300\">Executive AI Assistant analyzing live platform data...</div>";
-  const res = await executeSecureBridgeCall("agent", "super-ai-command", { prompt: promptText });
-  if (!res || !res.success) { out.innerHTML = "<div class=\"text-red-400\">" + ((res && res.message) || "Failed") + "</div>"; return; }
-  const rep = res.report || {}; window._vicExecRecs = rep.recommendations || [];
-  const recsHtml = window._vicExecRecs.map((rc, i) => "<div class=\"border border-amber-500/30 rounded p-2.5 bg-slate-900 flex flex-wrap justify-between items-center gap-2\"><div><div class=\"font-bold text-amber-300\">" + String(rc.title || "").replace(/</g, "&lt;") + "</div><div class=\"text-slate-300\">" + String(rc.reason || "").replace(/</g, "&lt;") + "</div>" + (rc.qualifications ? ("<div class=\"text-sky-300 text-[11px]\">Qualifications: " + String(rc.qualifications).replace(/</g, "&lt;") + "</div>") : "") + "</div><button type=\"button\" onclick=\"vicApproveExecRec(" + i + ")\" class=\"px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px]\">Approve &amp; Execute</button></div>").join("");
-  out.innerHTML = "<div class=\"p-3 rounded bg-slate-950 border border-slate-800 space-y-2\"><div class=\"font-bold text-white\">Executive Summary</div><div class=\"text-slate-300\">" + String(rep.summary || "").replace(/</g, "&lt;") + "</div><div class=\"font-bold text-white pt-1\">Detailed Report</div><div class=\"text-slate-300 whitespace-pre-wrap\">" + String(rep.detailedReport || "").replace(/</g, "&lt;") + "</div>" + (recsHtml ? ("<div class=\"font-bold text-amber-400 pt-1\">Recommended Actions (Click to Execute)</div>" + recsHtml) : "") + "</div>";
-}
-async function vicApproveExecRec(idx) {
-  const rc = (window._vicExecRecs || [])[idx]; if (!rc) return;
-  const res = await executeSecureBridgeCall("agent", "super-ai-execute-rec", { recommendation: rc });
-  alert((res && res.message) || "Executed!");
-  vicScanAiStaffing();
-}
-document.addEventListener("click", e => { if (e.target && e.target.closest("[data-target-view=\"ai-workforce\"]")) setTimeout(() => { vicScanAiStaffing(); vicScanSelfImprovements(); vicRunSystemHealth(); }, 200); });
-</script>
- + Number(r.usd || 0) + ')</span></div>' +
-              '<div class="text-[11px] text-slate-400">' + (r.description || "") + '</div></div>' +
-              '<div class="flex items-center gap-1.5">' +
-                '<button data-ch-toggle="' + r.serviceId + '" type="button" class="px-2.5 py-1 rounded text-[11px] font-semibold ' + (r.visible ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60' : 'bg-slate-800 text-slate-400') + '">' + (r.visible ? 'Visible ON (Homepage)' : 'Hidden OFF') + '</button>' +
-                '<button data-ch-edit="' + r.serviceId + '" type="button" class="px-2 py-1 rounded bg-sky-900/60 hover:bg-sky-800 text-sky-200">Edit</button>' +
-                '<button data-ch-del="' + r.serviceId + '" type="button" class="px-2 py-1 rounded bg-red-950/70 hover:bg-red-900 text-red-300">Delete</button>' +
-              '</div></div>';
-          }).join("");
+      list.innerHTML = "";
+      if (!rows.length) {
+        var empty = document.createElement("div");
+        empty.className = "text-slate-500 text-[11px] py-2";
+        empty.textContent = "No Career Hub services added yet. When empty or all hidden, this section stays hidden on www.thevictorias.com.ng.";
+        list.appendChild(empty);
+        return;
+      }
+      rows.forEach(function(r) {
+        var card = document.createElement("div");
+        card.className = "p-3 rounded-lg bg-slate-950 border " + (r.visible ? "border-emerald-800/60" : "border-slate-800 opacity-75") + " flex flex-wrap items-center justify-between gap-2";
+        var info = document.createElement("div");
+        info.className = "flex-1 min-w-[200px]";
+        var tEl = document.createElement("div");
+        tEl.className = "font-semibold text-white";
+        tEl.textContent = r.title + " — NGN " + Number(r.ngn || 0).toLocaleString() + " ($" + Number(r.usd || 0) + ")";
+        var dEl = document.createElement("div");
+        dEl.className = "text-[11px] text-slate-400";
+        dEl.textContent = r.description || "";
+        info.appendChild(tEl);
+        info.appendChild(dEl);
 
-      list.querySelectorAll("[data-ch-toggle]").forEach(function(b) {
-        b.onclick = async function() {
-          var r = await api("admin-toggle-career-service", { serviceId: b.getAttribute("data-ch-toggle") });
-          if (typeof showToast === "function") showToast((r && r.message) || "Visibility updated.", "success");
-          loadRows();
+        var btns = document.createElement("div");
+        btns.className = "flex items-center gap-1.5";
+        var tog = document.createElement("button");
+        tog.type = "button";
+        tog.className = "px-2.5 py-1 rounded text-[11px] font-semibold " + (r.visible ? "bg-emerald-950 text-emerald-300 border border-emerald-700/60" : "bg-slate-800 text-slate-400");
+        tog.textContent = r.visible ? "Visible ON (Homepage)" : "Hidden OFF";
+        tog.onclick = async function() { await api("admin-toggle-career-service", { serviceId: r.serviceId }); loadRows(); };
+
+        var ed = document.createElement("button");
+        ed.type = "button";
+        ed.className = "px-2 py-1 rounded bg-sky-900/60 hover:bg-sky-800 text-sky-200";
+        ed.textContent = "Edit";
+        ed.onclick = function() {
+          document.getElementById("vicChEditId").value = r.serviceId;
+          document.getElementById("vicChTitle").value = r.title;
+          document.getElementById("vicChDesc").value = r.description || "";
+          document.getElementById("vicChNgn").value = r.ngn || "";
+          document.getElementById("vicChUsd").value = r.usd || "";
         };
-      });
-      list.querySelectorAll("[data-ch-edit]").forEach(function(b) {
-        b.onclick = function() {
-          var item = rows.find(function(x) { return x.serviceId === b.getAttribute("data-ch-edit"); });
-          if (!item) return;
-          document.getElementById("vicChEditId").value = item.serviceId;
-          document.getElementById("vicChTitle").value = item.title;
-          document.getElementById("vicChDesc").value = item.description || "";
-          document.getElementById("vicChNgn").value = item.ngn || "";
-          document.getElementById("vicChUsd").value = item.usd || "";
-        };
-      });
-      list.querySelectorAll("[data-ch-del]").forEach(function(b) {
-        b.onclick = async function() {
-          await api("admin-delete-career-service", { serviceId: b.getAttribute("data-ch-del") });
-          if (typeof showToast === "function") showToast("Service deleted.", "success");
-          loadRows();
-        };
+
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "px-2 py-1 rounded bg-red-950/70 hover:bg-red-900 text-red-300";
+        del.textContent = "Delete";
+        del.onclick = async function() { await api("admin-delete-career-service", { serviceId: r.serviceId }); loadRows(); };
+
+        btns.appendChild(tog);
+        btns.appendChild(ed);
+        btns.appendChild(del);
+        card.appendChild(info);
+        card.appendChild(btns);
+        list.appendChild(card);
       });
     }
 
     document.getElementById("vicChResetBtn").onclick = function() {
-      document.getElementById("vicChEditId").value = "";
-      document.getElementById("vicChTitle").value = "";
-      document.getElementById("vicChDesc").value = "";
-      document.getElementById("vicChNgn").value = "";
-      document.getElementById("vicChUsd").value = "";
+      ["vicChEditId", "vicChTitle", "vicChDesc", "vicChNgn", "vicChUsd"].forEach(function(id) { document.getElementById(id).value = ""; });
     };
-
     document.getElementById("vicChSaveBtn").onclick = async function() {
       var title = (document.getElementById("vicChTitle").value || "").trim();
-      if (!title) { if (typeof showToast === "function") showToast("Enter a service title (e.g. CAC Registration).", "warning"); return; }
+      if (!title) return;
       var btn = this; btn.disabled = true;
       try {
-        var r = await api("admin-save-career-service", {
+        await api("admin-save-career-service", {
           serviceId: document.getElementById("vicChEditId").value || undefined,
           title: title,
           description: document.getElementById("vicChDesc").value || "",
@@ -26931,14 +26834,11 @@ document.addEventListener("click", e => { if (e.target && e.target.closest("[dat
           visible: true
         });
         document.getElementById("vicChResetBtn").click();
-        if (typeof showToast === "function") showToast((r && r.message) || "Saved.", "success");
         loadRows();
       } finally { btn.disabled = false; }
     };
-
     setTimeout(loadRows, 400);
   }
-
   var mo = new MutationObserver(mountCareerCrud);
   function boot() { mountCareerCrud(); mo.observe(document.body, { childList: true, subtree: true }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
