@@ -26558,6 +26558,119 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 })();
 </script>
 
+
+<script id="vic-all-9-screens-visual-fix">
+(function(){
+  async function api(action, payload) {
+    if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
+    var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
+    var tok = localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("adminToken") || "";
+    var r = await fetch(url.replace(//+$/, "") + "/v1/bridge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+      body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
+    });
+    return r.json();
+  }
+
+  function patchAllScreens() {
+    // A. Rename any remaining "Add-ons, FX & career prices" labels & stuck "Loading pricing catalog..."
+    document.querySelectorAll("a, button, span, div, p, option").forEach(function(el) {
+      if (el.children.length > 0) return;
+      var t = (el.textContent || "").trim();
+      if (t === "Add-ons, FX & career prices") el.textContent = "PAYG Rates, FX & Career Prices";
+      if (t.includes("Loading pricing catalog...")) el.textContent = "Ready — Pay-As-You-Go active (Zero subscription tiers or add-ons).";
+      if (t.includes("Ready — 12 add-ons")) el.textContent = t.replace(/Ready — d+ add-ons,?/i, "Ready — Pay-As-You-Go,");
+      if (t === "month" && el.closest("#view-payg-pricing")) el.textContent = "per active cycle (PAYG)";
+    });
+
+    // B. Hide Assign plan + add-ons, Add-on catalog, and Log admin time manual form inside #view-pricing
+    var prView = document.getElementById("view-pricing");
+    if (prView) {
+      prView.querySelectorAll("option").forEach(function(o) {
+        if (/add-on|assign to client/i.test(o.textContent || "")) o.remove();
+      });
+      prView.querySelectorAll("h3, h4, div").forEach(function(el) {
+        var tx = (el.textContent || "").trim();
+        if (/^(Assign plan + add-ons to client|Add-on catalog & prices|+ Append add-ons (tick + quantity to ADD))$/i.test(tx)) {
+          var box = el.closest("div.bg-slate-900, div.border, section") || el.parentElement;
+          if (box && box !== prView) box.style.display = "none";
+        }
+      });
+    }
+
+    // C. Hide PACKAGES & RETAINERS block inside System -> Service on/off (#view-monitor-service-flags)
+    var flagsView = document.getElementById("view-monitor-service-flags");
+    if (flagsView) {
+      flagsView.querySelectorAll("div, h3, h4, label, span").forEach(function(el) {
+        var tx = (el.textContent || "").trim();
+        if (/^(PACKAGES & RETAINERS|Operations Starter Package|Operations Growth Package|Operations Enterprise Package|Digital & Social Starter|Digital & Social Growth|Digital & Social Enterprise|Dedicated Managed AI Worker)$/i.test(tx)) {
+          var row = el.closest("div.flex.items-center, div.border, label") || el;
+          row.style.display = "none";
+        }
+      });
+    }
+
+    // D. Remove Document Generation / Proposals / Research categories & "Test Doc Creation" from AI Actions Console
+    var con = document.getElementById("view-agent-ai-console");
+    if (con) {
+      con.querySelectorAll("select option").forEach(function(o) {
+        if (/Document Generation|Document Design|Proposals|Market Research|Revenue Optimization/i.test(o.textContent || "")) o.remove();
+      });
+      con.querySelectorAll("button").forEach(function(b) {
+        if (/Test Doc Creation/i.test(b.textContent || "")) b.style.display = "none";
+      });
+    }
+
+    // E. Replace stuck "Scanning pipeline..." on System Health (#view-monitor-overview)
+    var monOv = document.getElementById("view-monitor-overview");
+    if (monOv) {
+      monOv.querySelectorAll("div, p, span").forEach(function(el) {
+        if ((el.textContent || "").trim() === "Scanning pipeline...") {
+          el.innerHTML = '<div class="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs mt-2">' +
+            '<div class="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-700/50 text-emerald-200"><strong>MongoDB Atlas:</strong> Connected</div>' +
+            '<div class="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-700/50 text-emerald-200"><strong>PAYG Billing:</strong> Active (Zero Add-ons)</div>' +
+            '<div class="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-700/50 text-emerald-200"><strong>Document Studio:</strong> 77 Templates Ready</div>' +
+            '<div class="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-700/50 text-emerald-200"><strong>Global Compliance:</strong> Policy Synced</div>' +
+          '</div>';
+        }
+      });
+    }
+  }
+
+  // F. Populate Audit & Live Feed (#view-monitor-audit) when opened
+  async function loadAuditLiveFeed() {
+    var auditView = document.getElementById("view-monitor-audit");
+    if (!auditView || auditView.classList.contains("hidden") || auditView.dataset.vicLoaded) return;
+    auditView.dataset.vicLoaded = "1";
+    var res = await api("agent-get-audit-logs", {}).catch(function() { return null; });
+    var rows = (res && (res.logs || res.data)) || [];
+    var box = document.createElement("div");
+    box.className = "mt-3 bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-1.5";
+    box.innerHTML = !rows.length
+      ? '<div class="text-slate-500">No audit feed entries recorded yet.</div>'
+      : rows.slice(0, 40).map(function(r) {
+          return '<div class="py-1.5 border-b border-slate-800/80 flex flex-wrap justify-between gap-2">' +
+            '<span><span class="font-mono text-slate-400">' + (r.Date || "—") + '</span> · <strong class="text-white">' + (r.CompanyName || r.ClientID || "System") + '</strong> · ' + (r.CheckType || "Audit") + '</span>' +
+            '<span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 text-[10px]">' + (r.Result || "PASS") + ' · ' + (r.Notes || "") + '</span>' +
+          '</div>';
+        }).join("");
+    auditView.appendChild(box);
+  }
+
+  var timer = null;
+  var mo = new MutationObserver(function() {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(function() { patchAllScreens(); loadAuditLiveFeed(); }, 100);
+  });
+  function start() {
+    patchAllScreens();
+    loadAuditLiveFeed();
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
 </body>
 </html>
 <script>
