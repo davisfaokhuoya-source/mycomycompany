@@ -26801,39 +26801,57 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
     };
 
     
+    
+    function readLiveStudioCards() {
+      var found = [];
+      document.querySelectorAll("#view-agent-doc-studio [data-doc-id], #view-agent-doc-studio [onclick*='openGenerateDocModal'], #view-agent-doc-studio .cursor-pointer").forEach(function(el) {
+        var oc = el.getAttribute("onclick") || "";
+        var m = oc.match(/['"]([a-z0-9_]{3,})['"]/i);
+        var id = el.getAttribute("data-doc-id") || (m ? m[1] : "");
+        var titleEl = el.querySelector("h4, h5, .font-semibold, .font-bold");
+        var label = titleEl ? titleEl.textContent.trim() : "";
+        if (id && label && !found.some(function(x) { return x.id === id; })) {
+          found.push({ id: id, label: label, category: "catalog" });
+        }
+      });
+      return found;
+    }
+
     function populatePicker(items) {
       if (!Array.isArray(items) || !items.length) return;
-      items.forEach(function(it) { catalogMap[it.id] = it; });
+      items.forEach(function(it) { if (!catalogMap[it.id]) catalogMap[it.id] = it; });
       var sel = document.getElementById("vicChainDocPicker");
-      if (sel) {
+      if (sel && sel.options.length <= 1) {
         sel.innerHTML = '<option value="">Choose document to add (' + items.length + ' available)…</option>' +
-          items.map(function(it) { return '<option value="' + it.id + '">' + it.label + ' [' + (it.category || "general") + ']</option>'; }).join("");
+          items.map(function(it) { return '<option value="' + it.id + '">' + it.label + '</option>'; }).join("");
         sel.dispatchEvent(new Event("change", { bubbles: true }));
       }
     }
 
-    function loadCatalogNow() {
-      var mem = (Array.isArray(window.DOC_STUDIO_CATALOG) && window.DOC_STUDIO_CATALOG.length)
-        ? window.DOC_STUDIO_CATALOG
-        : (Array.isArray(window._docStudioCatalog) ? window._docStudioCatalog : []);
-      if (mem.length) populatePicker(mem);
-
-      bridgeCall("agent-list-document-catalog", {}).then(function(res) {
+    function syncCatalogPicker() {
+      var sel = document.getElementById("vicChainDocPicker");
+      if (!sel || sel.options.length > 1) return;
+      var domItems = readLiveStudioCards();
+      if (domItems.length) { populatePicker(domItems); return; }
+      var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || "";
+      var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
+      fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+        body: JSON.stringify({ domain: "agent", action: "agent-list-document-catalog" })
+      }).then(function(r) { return r.json(); }).then(function(res) {
         var items = (res && (res.catalog || res.documents)) || [];
         if (items.length) populatePicker(items);
       }).catch(function() {});
     }
 
-    loadCatalogNow();
-    var studioView = document.getElementById("view-agent-doc-studio");
-    if (studioView) {
-      new MutationObserver(function() {
-        var sel = document.getElementById("vicChainDocPicker");
-        if (!studioView.classList.contains("hidden") && sel && sel.options.length <= 1) loadCatalogNow();
-      }).observe(studioView, { attributes: true, attributeFilter: ["class"] });
-    }
+    syncCatalogPicker();
+    var _poll = setInterval(function() {
+      var sel = document.getElementById("vicChainDocPicker");
+      if (sel && sel.options.length > 1) { clearInterval(_poll); return; }
+      syncCatalogPicker();
+    }, 800);
 
-  }
 
   var mo = new MutationObserver(mountCustomChainStudio);
   function boot() { mountCustomChainStudio(); mo.observe(document.body, { childList: true, subtree: true }); }
