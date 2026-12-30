@@ -26653,44 +26653,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 })();
 </script>
 
-<script id="vic-chained-pack-launcher">
-(function(){
-  function mountChainPackBar() {
-    var studio = document.getElementById("view-agent-doc-studio");
-    if (!studio || document.getElementById("vicChainPackBar")) return;
-    var bar = document.createElement("div");
-    bar.id = "vicChainPackBar";
-    bar.className = "p-3 rounded-xl bg-emerald-950/30 border border-emerald-800/50 flex flex-wrap items-center justify-between gap-2 text-xs";
-    bar.innerHTML =
-      '<div><strong class="text-emerald-300"><i class="fa-solid fa-link mr-1"></i> Chained Multi-Document Packs:</strong> <span class="text-slate-400">Generate a full linked pack (e.g., Proposal + SOW + SLA + Invoice) in one chained AI pass.</span></div>' +
-      '<div class="flex items-center gap-2">' +
-        '<select id="vicChainPackType" class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white">' +
-          '<option value="client_onboarding_pack">Client Onboarding Pack (Profile + MSA + SLA + Welcome)</option>' +
-          '<option value="enterprise_bid_pack">Enterprise Tender / Bid Pack (Cover + Proposal + SOW + Compliance)</option>' +
-          '<option value="compliance_readiness_pack">Compliance Readiness Pack (Audit + Privacy Policy + DPA)</option>' +
-          '<option value="hr_hiring_pack">HR Hiring Pack (Offer Letter + Employment Contract + NDA)</option>' +
-        '</select>' +
-        '<button id="vicRunChainPackBtn" type="button" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Generate Chained Pack</button>' +
-      '</div>';
-    var anchor = studio.querySelector(".bg-slate-950");
-    if (anchor) anchor.parentNode.insertBefore(bar, anchor);
 
-    document.getElementById("vicRunChainPackBtn").onclick = async function() {
-      var cid = (document.getElementById("docStudioClientId") || {}).value || window.SELECTED_CLIENT_ID || "";
-      if (!cid) { if (typeof showToast === "function") showToast("Select a client in Document Studio first.", "warning"); return; }
-      var btn = this; btn.disabled = true; btn.textContent = "Chaining Pack...";
-      try {
-        var packKey = document.getElementById("vicChainPackType").value;
-        var res = await executeSecureBridgeCall("agent", "agent-generate-document-pack", { clientId: cid, packId: packKey, templateId: packKey });
-        if (typeof showToast === "function") showToast((res && res.message) || "Chained document pack queued!", res && res.success ? "success" : "error");
-      } finally { btn.disabled = false; btn.textContent = "Generate Chained Pack"; }
-    };
-  }
-  var mo = new MutationObserver(mountChainPackBar);
-  function boot() { mountChainPackBar(); mo.observe(document.body, { childList: true, subtree: true }); }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
-})();
-</script>
 <script id="vic-custom-chain-studio-ui">
 (function(){
   var _docSubmitting = false;
@@ -26736,6 +26699,19 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 
     var anchor = studio.querySelector(".bg-slate-950");
     if (anchor) anchor.parentNode.insertBefore(box, anchor); else studio.prepend(box);
+
+    
+    async function bridgeCall(action, payload) {
+      if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
+      var url = (document.getElementById("webappUrl") || {}).value || localStorage.getItem("VIC_WEBAPP_URL") || "https://thevictorias.com.ng";
+      var tok = localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("adminToken") || "";
+      var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+        body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
+      });
+      return r.json();
+    }
 
     var catalogMap = {};
     var selectedChain = [];
@@ -26809,7 +26785,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       btn.disabled = true; btn.textContent = "Generating Chained Pack…";
       status.textContent = "Chaining " + selectedChain.length + " documents with client branding & varied layouts…";
       try {
-        var res = await executeSecureBridgeCall("agent", "agent-generate-document-pack", {
+        var res = await bridgeCall("agent-generate-document-pack", {
           clientId: cid,
           docIds: selectedChain,
           format: document.getElementById("vicChainFormatSel").value || "docx",
@@ -26824,8 +26800,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       }
     };
 
-    if (typeof executeSecureBridgeCall === "function") {
-      executeSecureBridgeCall("agent", "agent-list-document-catalog", {}).then(function(res) {
+    bridgeCall("agent-list-document-catalog", {}).then(function(res) {
         var items = (res && (res.catalog || res.documents)) || [];
         items.forEach(function(it) { catalogMap[it.id] = it; });
         var sel = document.getElementById("vicChainDocPicker");
@@ -26834,7 +26809,6 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
             items.map(function(it) { return '<option value="' + it.id + '">' + it.label + ' [' + (it.category || "general") + ']</option>'; }).join("");
         }
       }).catch(function() {});
-    }
   }
 
   var mo = new MutationObserver(mountCustomChainStudio);
