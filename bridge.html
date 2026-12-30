@@ -26740,5 +26740,33 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 })();
 </script>
 
+
+<script id="vic-oauth-setup-helper">
+(function(){
+  var origFetch = window.fetch;
+  window.fetch = async function(input, init) {
+    var res = await origFetch.apply(this, arguments);
+    try {
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      if (url.includes("/v1/bridge")) {
+        var clone = res.clone();
+        clone.json().then(function(data) {
+          if (data && data.success === false && Array.isArray(data.missingKeys) && data.missingKeys.length) {
+            if (typeof showToast === "function") {
+              showToast(data.message + " Opening API keys & secrets…", "warning");
+            }
+            setTimeout(function() {
+              if (typeof adminGo === "function") adminGo("system", "platform-secrets");
+              var sel = document.getElementById("secretKeySelect") || document.querySelector("#view-platform-secrets select");
+              if (sel) { sel.value = data.missingKeys[0]; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+            }, 900);
+          }
+        }).catch(function() {});
+      }
+    } catch (_) {}
+    return res;
+  };
+})();
+</script>
 </body>
 </html>
