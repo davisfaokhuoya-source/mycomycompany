@@ -26800,15 +26800,39 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       }
     };
 
-    bridgeCall("agent-list-document-catalog", {}).then(function(res) {
+    
+    function populatePicker(items) {
+      if (!Array.isArray(items) || !items.length) return;
+      items.forEach(function(it) { catalogMap[it.id] = it; });
+      var sel = document.getElementById("vicChainDocPicker");
+      if (sel) {
+        sel.innerHTML = '<option value="">Choose document to add (' + items.length + ' available)…</option>' +
+          items.map(function(it) { return '<option value="' + it.id + '">' + it.label + ' [' + (it.category || "general") + ']</option>'; }).join("");
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+
+    function loadCatalogNow() {
+      var mem = (Array.isArray(window.DOC_STUDIO_CATALOG) && window.DOC_STUDIO_CATALOG.length)
+        ? window.DOC_STUDIO_CATALOG
+        : (Array.isArray(window._docStudioCatalog) ? window._docStudioCatalog : []);
+      if (mem.length) populatePicker(mem);
+
+      bridgeCall("agent-list-document-catalog", {}).then(function(res) {
         var items = (res && (res.catalog || res.documents)) || [];
-        items.forEach(function(it) { catalogMap[it.id] = it; });
-        var sel = document.getElementById("vicChainDocPicker");
-        if (sel && items.length) {
-          sel.innerHTML = '<option value="">Choose document to add (' + items.length + ' available)…</option>' +
-            items.map(function(it) { return '<option value="' + it.id + '">' + it.label + ' [' + (it.category || "general") + ']</option>'; }).join("");
-        }
+        if (items.length) populatePicker(items);
       }).catch(function() {});
+    }
+
+    loadCatalogNow();
+    var studioView = document.getElementById("view-agent-doc-studio");
+    if (studioView) {
+      new MutationObserver(function() {
+        var sel = document.getElementById("vicChainDocPicker");
+        if (!studioView.classList.contains("hidden") && sel && sel.options.length <= 1) loadCatalogNow();
+      }).observe(studioView, { attributes: true, attributeFilter: ["class"] });
+    }
+
   }
 
   var mo = new MutationObserver(mountCustomChainStudio);
