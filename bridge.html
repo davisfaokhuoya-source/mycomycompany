@@ -26768,5 +26768,75 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   };
 })();
 </script>
+
+<script id="vic-integration-link-approval-modal">
+(function(){
+  function showIntegrationApprovalModal(info) {
+    var existing = document.getElementById("vicIntApproveModal");
+    if (existing) existing.remove();
+    var m = document.createElement("div");
+    m.id = "vicIntApproveModal";
+    m.className = "fixed inset-0 z-[9999] bg-black/75 flex items-center justify-center p-4 text-xs";
+    m.innerHTML =
+      '<div class="bg-slate-900 border border-emerald-700/60 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl">' +
+        '<div class="flex items-center justify-between"><h3 class="text-sm font-bold text-emerald-300"><i class="fa-solid fa-link mr-1.5"></i> ' + (info.provider || "Integration") + ' Authorization Link Ready</h3><button type="button" id="vicIntCloseX" class="text-slate-400 hover:text-white text-sm">✕</button></div>' +
+        '<p class="text-slate-300">Copy the authorization link below or approve sending it directly to client <strong class="text-white">' + info.clientId + '</strong> via <strong>Email + In-App Message</strong>:</p>' +
+        '<div class="flex gap-1.5"><input id="vicIntLinkField" readonly class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-emerald-300 font-mono text-[11px]" /><button type="button" id="vicIntCopyBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold shrink-0">Copy</button></div>' +
+        '<div id="vicIntModalStatus" class="text-[11px] text-slate-400"></div>' +
+        '<div class="flex justify-end gap-2 pt-1">' +
+          '<button type="button" id="vicIntDismissBtn" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold">Dismiss</button>' +
+          '<button type="button" id="vicIntApproveBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Approve &amp; Send to Client (Email + Message)</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
+    document.getElementById("vicIntLinkField").value = info.authUrl;
+    document.getElementById("vicIntCloseX").onclick = document.getElementById("vicIntDismissBtn").onclick = function() { m.remove(); };
+    document.getElementById("vicIntCopyBtn").onclick = function() {
+      navigator.clipboard && navigator.clipboard.writeText(info.authUrl);
+      this.textContent = "Copied!";
+    };
+    document.getElementById("vicIntApproveBtn").onclick = async function() {
+      var btn = this, st = document.getElementById("vicIntModalStatus");
+      btn.disabled = true; btn.textContent = "Sending…";
+      try {
+        var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || "";
+        var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
+        var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+          body: JSON.stringify({ domain: "agent", action: "admin-send-integration-link", clientId: info.clientId, provider: info.provider, authUrl: info.authUrl })
+        });
+        var res = await r.json();
+        st.textContent = (res && res.message) || "Sent to client!";
+        if (typeof showToast === "function") showToast(st.textContent, res && res.success ? "success" : "error");
+        if (res && res.success) setTimeout(function() { m.remove(); }, 1100);
+      } finally { btn.disabled = false; btn.textContent = "Approve & Send to Client (Email + Message)"; }
+    };
+  }
+
+  var _fetch = window.fetch;
+  window.fetch = async function(input, init) {
+    var res = await _fetch.apply(this, arguments);
+    try {
+      var u = typeof input === "string" ? input : (input && input.url) || "";
+      if (u.includes("/v1/bridge") && init && typeof init.body === "string") {
+        var reqBody = JSON.parse(init.body);
+        var act = String(reqBody.action || "");
+        if (/oauth|authorize|connect|auth-url|start-oauth/i.test(act)) {
+          var clone = res.clone();
+          clone.json().then(function(data) {
+            var authUrl = data && (data.authUrl || data.url || data.authorizationUrl || (data.data && (data.data.authUrl || data.data.url)));
+            var cid = reqBody.clientId || reqBody.ClientID || window.SELECTED_CLIENT_ID || "";
+            if (data && data.success && authUrl && cid) {
+              showIntegrationApprovalModal({ clientId: cid, provider: String(reqBody.provider || reqBody.platform || act).toUpperCase(), authUrl: authUrl });
+            }
+          }).catch(function() {});
+        }
+      }
+    } catch (_) {}
+    return res;
+  };
+})();
+</script>
 </body>
 </html>
