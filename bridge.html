@@ -26654,207 +26654,87 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 </script>
 
 
-<script id="vic-custom-chain-studio-ui">
+
+
+<script id="vic-custom-chain-builder-v2">
 (function(){
-  var _docSubmitting = false;
-
-  // 1. Prevent duplicate form submission (1 click = strictly 1 document)
-  document.addEventListener("submit", function(e) {
-    var form = e.target;
-    if (!form || form.id !== "generateDocumentForm") return;
-    if (_docSubmitting) { e.preventDefault(); e.stopImmediatePropagation(); return false; }
-    _docSubmitting = true;
-    setTimeout(function() { _docSubmitting = false; }, 4000);
-  }, true);
-
-  // 2. Custom Multi-Document Chain Builder + Dynamic Required Data Form
-  function mountCustomChainStudio() {
+  function mountChainBuilder() {
     var studio = document.getElementById("view-agent-doc-studio");
-    if (!studio || document.getElementById("vicCustomChainBuilder")) return;
-    var oldBar = document.getElementById("vicChainPackBar");
-    if (oldBar) oldBar.remove();
-
-    var box = document.createElement("div");
-    box.id = "vicCustomChainBuilder";
-    box.className = "p-4 rounded-xl bg-slate-950 border border-emerald-800/60 space-y-3 text-xs";
-    box.innerHTML = [
+    if (!studio || document.getElementById("vicCustomChainCard")) return;
+    var card = document.createElement("div");
+    card.id = "vicCustomChainCard";
+    card.className = "mb-4 p-4 rounded-xl bg-slate-950 border border-emerald-800/60 space-y-3 text-xs";
+    card.innerHTML = [
       '<div class="flex flex-wrap items-center justify-between gap-2">',
-      '<div><h4 class="font-bold text-emerald-300 text-sm"><i class="fa-solid fa-link mr-1.5"></i> Custom Chained Document Builder</h4>',
-      '<p class="text-[11px] text-slate-400">Pick any documents to chain together in sequence. Context flows from Doc 1 → Doc 2 → Doc 3, and every output goes to <strong>Pending Approvals</strong>.</p></div>',
-      '<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-sky-300">Randomized Layout Archetype · Brand-Locked</span>',
-      '</div>',
+      '<div><h4 class="font-bold text-emerald-300 text-sm">Custom Chained Document Builder</h4>',
+      '<p class="text-[11px] text-slate-400">Pick any 2+ documents to chain together. All outputs go to <strong>Pending Approvals</strong>.</p></div>',
+      '<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-sky-300">Varied Layout · Admin Approval Required</span></div>',
       '<div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">',
-      '<div class="md:col-span-5"><label class="text-[10px] text-slate-400 block mb-1">1. Search &amp; Add Documents to Chain</label><select id="vicChainDocPicker" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white"><option value="">Loading 77 catalog documents…</option></select></div>',
-      '<div class="md:col-span-2"><button id="vicAddDocToChainBtn" type="button" class="w-full py-1.5 px-2.5 rounded bg-sky-700 hover:bg-sky-600 text-white font-semibold">+ Add to Chain</button></div>',
-      '<div class="md:col-span-3"><label class="text-[10px] text-slate-400 block mb-1">Output Format</label><select id="vicChainFormatSel" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white"><option value="docx">Word (.docx)</option><option value="pdf">PDF (.pdf)</option><option value="pptx">PowerPoint (.pptx)</option></select></div>',
-      '<div class="md:col-span-2"><button id="vicClearChainBtn" type="button" class="w-full py-1.5 px-2.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Clear Chain</button></div>',
-      '</div>',
-      '<div id="vicSelectedChainChips" class="flex flex-wrap gap-1.5 min-h-[28px] p-2 rounded-lg bg-slate-900/90 border border-slate-800"><span class="text-slate-500 text-[11px]">No documents in chain yet — add 2 or more documents above.</span></div>',
-      '<div id="vicChainDynamicFields" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>',
-      '<div class="flex items-center justify-between gap-2 pt-1">',
-      '<span id="vicChainStatusText" class="text-[11px] text-slate-400"></span>',
-      '<button id="vicExecuteCustomChainBtn" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Generate Chained Documents (Hold for Approval)</button>',
-      '</div>'
+      '<div class="md:col-span-5"><label class="text-[10px] text-slate-400 block mb-1">1. Select Document</label><select id="vicChainPickerV2" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white"><option value="">Loading documents…</option></select></div>',
+      '<div class="md:col-span-2"><button id="vicChainAddBtnV2" type="button" class="w-full py-1.5 px-2.5 rounded bg-sky-700 hover:bg-sky-600 text-white font-semibold">+ Add to Chain</button></div>',
+      '<div class="md:col-span-3"><label class="text-[10px] text-slate-400 block mb-1">Format</label><select id="vicChainFmtV2" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white"><option value="docx">Word (.docx)</option><option value="pdf">PDF (.pdf)</option><option value="pptx">PowerPoint (.pptx)</option></select></div>',
+      '<div class="md:col-span-2"><button id="vicChainClearBtnV2" type="button" class="w-full py-1.5 px-2.5 rounded bg-slate-800 text-slate-300">Clear</button></div></div>',
+      '<div id="vicChainChipsV2" class="flex flex-wrap gap-1.5 min-h-[28px] p-2 rounded-lg bg-slate-900/90 border border-slate-800"><span class="text-slate-500 text-[11px]">No documents added yet.</span></div>',
+      '<div id="vicChainFormFieldsV2" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 hidden">',
+      '<div><label class="text-[10px] text-slate-300 block mb-1">Recipient / Counterparty Name *</label><input id="vicCfRecipient" type="text" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>',
+      '<div><label class="text-[10px] text-slate-300 block mb-1">Recipient Email</label><input id="vicCfEmail" type="email" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>',
+      '<div><label class="text-[10px] text-slate-300 block mb-1">Amount / Budget</label><input id="vicCfAmount" type="text" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>',
+      '<div><label class="text-[10px] text-slate-300 block mb-1">Effective Date / Timeline</label><input id="vicCfDate" type="text" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>',
+      '<div class="md:col-span-2"><label class="text-[10px] text-slate-300 block mb-1">Purpose, Scope &amp; Deliverables *</label><textarea id="vicCfScope" rows="2" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white"></textarea></div></div>',
+      '<div class="flex items-center justify-between gap-2"><span id="vicChainMsgV2" class="text-[11px] text-slate-400"></span>',
+      '<button id="vicChainRunBtnV2" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Generate Chained Documents (Hold for Approval)</button></div>'
     ].join("");
-
-    var anchor = studio.querySelector(".bg-slate-950");
-    if (anchor) anchor.parentNode.insertBefore(box, anchor); else studio.prepend(box);
-
-    
-    async function bridgeCall(action, payload) {
-      if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
-      var url = (document.getElementById("webappUrl") || {}).value || localStorage.getItem("VIC_WEBAPP_URL") || "https://thevictorias.com.ng";
-      var tok = localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("adminToken") || "";
-      var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
-        body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
-      });
-      return r.json();
-    }
-
-    var catalogMap = {};
-    var selectedChain = [];
-
-    function renderChainForm() {
-      var chips = document.getElementById("vicSelectedChainChips");
-      var fieldsBox = document.getElementById("vicChainDynamicFields");
-      if (!selectedChain.length) {
-        chips.innerHTML = '<span class="text-slate-500 text-[11px]">No documents in chain yet — add 2 or more documents above.</span>';
-        fieldsBox.innerHTML = "";
-        return;
-      }
-      chips.innerHTML = selectedChain.map(function(id, idx) {
-        var item = catalogMap[id] || { label: id };
-        return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-700/60 text-emerald-200 text-[11px]">' +
-          '<strong>' + (idx + 1) + '.</strong> ' + item.label +
-          ' <button type="button" data-rm-chain="' + idx + '" class="text-red-300 hover:text-white ml-1">✕</button></span>';
-      }).join("");
-
-      chips.querySelectorAll("[data-rm-chain]").forEach(function(b) {
-        b.onclick = function() { selectedChain.splice(Number(b.getAttribute("data-rm-chain")), 1); renderChainForm(); };
-      });
-
-      // Merge all required & optional fields across every selected document in the chain
-      var seenKeys = {};
-      var mergedFields = [];
-      selectedChain.forEach(function(id) {
-        var spec = catalogMap[id];
-        if (!spec || !Array.isArray(spec.fields)) return;
-        spec.fields.forEach(function(f) {
-          if (seenKeys[f.key]) return;
-          seenKeys[f.key] = true;
-          mergedFields.push(f);
-        });
-      });
-
-      var prevVals = {};
-      fieldsBox.querySelectorAll("[data-chain-field]").forEach(function(inp) { prevVals[inp.getAttribute("data-chain-field")] = inp.value; });
-
-      fieldsBox.innerHTML = mergedFields.map(function(f) {
-        var val = (prevVals[f.key] || "").replace(/"/g, "&quot;");
-        var req = f.required ? ' <span class="text-red-400">*</span>' : "";
-        if (f.type === "textarea") {
-          return '<div class="md:col-span-2"><label class="text-[10px] text-slate-300 block mb-1">' + f.label + req + '</label>' +
-            '<textarea data-chain-field="' + f.key + '" rows="2" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white">' + (prevVals[f.key] || "") + '</textarea></div>';
-        }
-        return '<div><label class="text-[10px] text-slate-300 block mb-1">' + f.label + req + '</label>' +
-          '<input data-chain-field="' + f.key + '" type="text" value="' + val + '" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>';
-      }).join("");
-    }
-
-    document.getElementById("vicAddDocToChainBtn").onclick = function() {
-      var val = document.getElementById("vicChainDocPicker").value;
-      if (!val) return;
-      selectedChain.push(val);
-      renderChainForm();
-    };
-    document.getElementById("vicClearChainBtn").onclick = function() { selectedChain = []; renderChainForm(); };
-
-    document.getElementById("vicExecuteCustomChainBtn").onclick = async function() {
-      var cid = (document.getElementById("docStudioClientId") || {}).value || window.SELECTED_CLIENT_ID || "";
-      if (!cid) { if (typeof showToast === "function") showToast("Select a client in Document Studio first.", "warning"); return; }
-      if (selectedChain.length < 2) { if (typeof showToast === "function") showToast("Add at least 2 documents to run a chain.", "warning"); return; }
-
-      var payloadFields = {};
-      document.querySelectorAll("#vicChainDynamicFields [data-chain-field]").forEach(function(inp) {
-        payloadFields[inp.getAttribute("data-chain-field")] = inp.value;
-      });
-
-      var btn = this, status = document.getElementById("vicChainStatusText");
-      btn.disabled = true; btn.textContent = "Generating Chained Pack…";
-      status.textContent = "Chaining " + selectedChain.length + " documents with client branding & varied layouts…";
-      try {
-        var res = await bridgeCall("agent-generate-document-pack", {
-          clientId: cid,
-          docIds: selectedChain,
-          format: document.getElementById("vicChainFormatSel").value || "docx",
-          fields: payloadFields,
-          inputs: payloadFields,
-          holdForApproval: true
-        });
-        status.textContent = (res && res.message) || "Chained documents created and sent to Pending Approvals.";
-        if (typeof showToast === "function") showToast(status.textContent, res && res.success ? "success" : "error");
-      } finally {
-        btn.disabled = false; btn.textContent = "Generate Chained Documents (Hold for Approval)";
-      }
-    };
-
-    
-    
-    function readLiveStudioCards() {
-      var found = [];
-      document.querySelectorAll("#view-agent-doc-studio [data-doc-id], #view-agent-doc-studio [onclick*='openGenerateDocModal'], #view-agent-doc-studio .cursor-pointer").forEach(function(el) {
+    var fb = studio.querySelector(".bg-slate-950");
+    if (fb) fb.parentNode.insertBefore(card, fb); else studio.prepend(card);
+    var chainList = [], labelMap = {};
+    function populateFromCards() {
+      var sel = document.getElementById("vicChainPickerV2");
+      if (!sel || sel.options.length > 1) return;
+      var items = [];
+      studio.querySelectorAll("[onclick*='openGenerateDocModal'], [data-doc-id], .cursor-pointer").forEach(function(el) {
+        if (el.closest("#vicCustomChainCard")) return;
         var oc = el.getAttribute("onclick") || "";
         var m = oc.match(/['"]([a-z0-9_]{3,})['"]/i);
-        var id = el.getAttribute("data-doc-id") || (m ? m[1] : "");
         var titleEl = el.querySelector("h4, h5, .font-semibold, .font-bold");
-        var label = titleEl ? titleEl.textContent.trim() : "";
-        if (id && label && !found.some(function(x) { return x.id === id; })) {
-          found.push({ id: id, label: label, category: "catalog" });
-        }
+        var lbl = titleEl ? titleEl.textContent.trim() : "";
+        var id = el.getAttribute("data-doc-id") || (m ? m[1] : lbl.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""));
+        if (id && lbl && !labelMap[id]) { labelMap[id] = lbl; items.push({ id: id, label: lbl }); }
       });
-      return found;
-    }
-
-    function populatePicker(items) {
-      if (!Array.isArray(items) || !items.length) return;
-      items.forEach(function(it) { if (!catalogMap[it.id]) catalogMap[it.id] = it; });
-      var sel = document.getElementById("vicChainDocPicker");
-      if (sel && sel.options.length <= 1) {
-        sel.innerHTML = '<option value="">Choose document to add (' + items.length + ' available)…</option>' +
-          items.map(function(it) { return '<option value="' + it.id + '">' + it.label + '</option>'; }).join("");
+      if (items.length) {
+        sel.innerHTML = '<option value="">Choose document (' + items.length + ' available)…</option>' + items.map(function(it) { return '<option value="' + it.id + '">' + it.label + '</option>'; }).join("");
         sel.dispatchEvent(new Event("change", { bubbles: true }));
       }
     }
-
-    function syncCatalogPicker() {
-      var sel = document.getElementById("vicChainDocPicker");
-      if (!sel || sel.options.length > 1) return;
-      var domItems = readLiveStudioCards();
-      if (domItems.length) { populatePicker(domItems); return; }
-      var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || "";
-      var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
-      fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
-        body: JSON.stringify({ domain: "agent", action: "agent-list-document-catalog" })
-      }).then(function(r) { return r.json(); }).then(function(res) {
-        var items = (res && (res.catalog || res.documents)) || [];
-        if (items.length) populatePicker(items);
-      }).catch(function() {});
+    function renderChain() {
+      var chips = document.getElementById("vicChainChipsV2"), fields = document.getElementById("vicChainFormFieldsV2");
+      if (!chainList.length) { chips.innerHTML = '<span class="text-slate-500 text-[11px]">No documents added yet.</span>'; fields.classList.add("hidden"); return; }
+      fields.classList.remove("hidden");
+      chips.innerHTML = chainList.map(function(id, idx) {
+        return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-700/60 text-emerald-200 text-[11px]"><strong>' + (idx + 1) + '.</strong> ' + (labelMap[id] || id) + ' <button type="button" data-del-idx="' + idx + '" class="text-red-300 ml-1">✕</button></span>';
+      }).join("");
+      chips.querySelectorAll("[data-del-idx]").forEach(function(b) { b.onclick = function() { chainList.splice(Number(b.getAttribute("data-del-idx")), 1); renderChain(); }; });
     }
-
-    syncCatalogPicker();
-    var _poll = setInterval(function() {
-      var sel = document.getElementById("vicChainDocPicker");
-      if (sel && sel.options.length > 1) { clearInterval(_poll); return; }
-      syncCatalogPicker();
-    }, 800);
-
-
-  var mo = new MutationObserver(mountCustomChainStudio);
-  function boot() { mountCustomChainStudio(); mo.observe(document.body, { childList: true, subtree: true }); }
+    document.getElementById("vicChainAddBtnV2").onclick = function() { var v = document.getElementById("vicChainPickerV2").value; if (v) { chainList.push(v); renderChain(); } };
+    document.getElementById("vicChainClearBtnV2").onclick = function() { chainList = []; renderChain(); };
+    document.getElementById("vicChainRunBtnV2").onclick = async function() {
+      var clientSel = studio.querySelector("select"), cid = (clientSel && clientSel.value) || window.SELECTED_CLIENT_ID || "";
+      var recipient = (document.getElementById("vicCfRecipient").value || "").trim(), scope = (document.getElementById("vicCfScope").value || "").trim();
+      if (!cid || chainList.length < 2 || !recipient || !scope) { if (typeof showToast === "function") showToast("Select a client, add 2+ documents, and fill Recipient & Scope.", "warning"); return; }
+      var inputs = { recipientName: recipient, counterpartyName: recipient, recipientEmail: document.getElementById("vicCfEmail").value.trim(), fees: document.getElementById("vicCfAmount").value.trim(), amount: document.getElementById("vicCfAmount").value.trim(), effectiveDate: document.getElementById("vicCfDate").value.trim(), timeline: document.getElementById("vicCfDate").value.trim(), purpose: scope, keyTerms: scope };
+      var btn = this, msg = document.getElementById("vicChainMsgV2"); btn.disabled = true; btn.textContent = "Chaining…";
+      try {
+        var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || "";
+        var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
+        var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" }, body: JSON.stringify({ domain: "agent", action: "agent-generate-document-pack", clientId: cid, docIds: chainList, format: document.getElementById("vicChainFmtV2").value || "docx", fields: inputs, inputs: inputs, holdForApproval: true }) });
+        var res = await r.json(); msg.textContent = (res && res.message) || "Chained documents sent to Pending Approvals.";
+        if (typeof showToast === "function") showToast(msg.textContent, res && res.success ? "success" : "error");
+      } finally { btn.disabled = false; btn.textContent = "Generate Chained Documents (Hold for Approval)"; }
+    };
+    populateFromCards();
+    var pInt = setInterval(function() { var s = document.getElementById("vicChainPickerV2"); if (s && s.options.length > 1) { clearInterval(pInt); return; } populateFromCards(); }, 600);
+  }
+  var mo = new MutationObserver(mountChainBuilder);
+  function boot() { mountChainBuilder(); mo.observe(document.body, { childList: true, subtree: true }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
 </script>
