@@ -1,3 +1,12 @@
+/* EMAIL_XSS_FIXED */
+function escAttr(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
 (function() {
   function ensureReaderModal() {
     if (document.getElementById('vicEmailReaderModal')) return;
