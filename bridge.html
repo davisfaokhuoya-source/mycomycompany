@@ -26838,5 +26838,87 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   };
 })();
 </script>
+<script id="vic-course-certificate-designer">
+(function(){
+  async function api(action, payload) {
+    if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
+    var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
+    var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || "";
+    var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+      body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
+    });
+    return r.json();
+  }
+  function mountCertDesigner() {
+    var acad = document.getElementById("view-academy") || document.getElementById("view-agent-academy");
+    if (!acad || document.getElementById("vicCertDesignerBox")) return;
+    var box = document.createElement("div");
+    box.id = "vicCertDesignerBox";
+    box.className = "mt-4 p-4 rounded-xl bg-slate-950 border border-amber-700/50 space-y-3 text-xs";
+    box.innerHTML = [
+      '<div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-bold text-amber-300 text-sm">Per-Course Certificate Design &amp; Anti-Forgery Studio</h4><p class="text-[11px] text-slate-400">Placeholders: {{studentName}}, {{courseName}}, {{score}}, {{grade}}, {{completionDate}}, {{certCode}}</p></div><span class="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-700/50 text-[10px] text-amber-200">Guilloche + SHA-256 Protected</span></div>',
+      '<div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">',
+      '<div class="md:col-span-4"><label class="text-[10px] text-slate-400 block mb-1">Course ID</label><input id="vicCdCourseId" type="text" value="default" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white font-mono" /></div>',
+      '<div class="md:col-span-4"><label class="text-[10px] text-slate-400 block mb-1">Certificate Heading</label><input id="vicCdTitle" type="text" value="CERTIFICATE OF COMPLETION" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>',
+      '<div class="md:col-span-2"><label class="text-[10px] text-slate-400 block mb-1">Primary Color</label><input id="vicCdPrimary" type="color" value="#1F3A5C" class="w-full h-8 bg-slate-900 border border-slate-700 rounded" /></div>',
+      '<div class="md:col-span-2"><label class="text-[10px] text-slate-400 block mb-1">Accent Color</label><input id="vicCdAccent" type="color" value="#B45309" class="w-full h-8 bg-slate-900 border border-slate-700 rounded" /></div>',
+      '<div class="md:col-span-12"><label class="text-[10px] text-slate-400 block mb-1">Body Template</label><textarea id="vicCdBody" rows="2" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white">has successfully completed all prescribed modules and assessments for {{courseName}} with a verified score of {{score}} ({{grade}}) on {{completionDate}}.</textarea></div>',
+      '<div class="md:col-span-3"><label class="text-[10px] text-slate-400 block mb-1">Signatory 1 Name</label><input id="vicCdSig1Name" type="text" value="Director of Academy" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>',
+      '<div class="md:col-span-3"><label class="text-[10px] text-slate-400 block mb-1">Signatory 1 Title</label><input id="vicCdSig1Title" type="text" value="The Victorias Academy" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>',
+      '<div class="md:col-span-3"><label class="text-[10px] text-slate-400 block mb-1">Signatory 2 Name</label><input id="vicCdSig2Name" type="text" value="Chief Compliance Officer" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>',
+      '<div class="md:col-span-3"><label class="text-[10px] text-slate-400 block mb-1">Signatory 2 Title</label><input id="vicCdSig2Title" type="text" value="Academic Verification Board" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div></div>',
+      '<div class="flex flex-wrap justify-between gap-2 pt-1"><div class="flex gap-2"><button id="vicCdLoadBtn" type="button" class="px-3 py-1.5 rounded bg-slate-800 text-slate-200">Load Design</button><button id="vicCdPreviewBtn" type="button" class="px-3 py-1.5 rounded bg-sky-700 text-white font-semibold">Preview PDF</button></div><button id="vicCdSaveBtn" type="button" class="px-4 py-1.5 rounded bg-emerald-600 text-white font-semibold">Save Course Certificate Design</button></div>'
+    ].join("");
+    acad.appendChild(box);
+    function getDesign() {
+      return {
+        titleText: document.getElementById("vicCdTitle").value.trim(),
+        primaryColor: document.getElementById("vicCdPrimary").value,
+        accentColor: document.getElementById("vicCdAccent").value,
+        bodyTemplate: document.getElementById("vicCdBody").value.trim(),
+        signatory1Name: document.getElementById("vicCdSig1Name").value.trim(),
+        signatory1Title: document.getElementById("vicCdSig1Title").value.trim(),
+        signatory2Name: document.getElementById("vicCdSig2Name").value.trim(),
+        signatory2Title: document.getElementById("vicCdSig2Title").value.trim()
+      };
+    }
+    document.getElementById("vicCdLoadBtn").onclick = async function() {
+      var cid = (document.getElementById("vicCdCourseId").value || "default").trim();
+      var r = await api("admin-get-course-certificate-design", { courseId: cid });
+      if (r && r.design) {
+        var d = r.design;
+        document.getElementById("vicCdTitle").value = d.titleText || "CERTIFICATE OF COMPLETION";
+        document.getElementById("vicCdPrimary").value = d.primaryColor || "#1F3A5C";
+        document.getElementById("vicCdAccent").value = d.accentColor || "#B45309";
+        document.getElementById("vicCdBody").value = d.bodyTemplate || "";
+        document.getElementById("vicCdSig1Name").value = d.signatory1Name || "";
+        document.getElementById("vicCdSig1Title").value = d.signatory1Title || "";
+        document.getElementById("vicCdSig2Name").value = d.signatory2Name || "";
+        document.getElementById("vicCdSig2Title").value = d.signatory2Title || "";
+        if (typeof showToast === "function") showToast("Loaded certificate design for " + cid, "success");
+      }
+    };
+    document.getElementById("vicCdSaveBtn").onclick = async function() {
+      var cid = (document.getElementById("vicCdCourseId").value || "default").trim();
+      var r = await api("admin-save-course-certificate-design", { courseId: cid, design: getDesign() });
+      if (typeof showToast === "function") showToast((r && r.message) || "Saved.", r && r.success ? "success" : "error");
+    };
+    document.getElementById("vicCdPreviewBtn").onclick = async function() {
+      var b = this; b.disabled = true;
+      try {
+        var cid = (document.getElementById("vicCdCourseId").value || "default").trim();
+        var r = await api("admin-preview-course-certificate", { courseId: cid, design: getDesign() });
+        if (r && r.base64) { var a = document.createElement("a"); a.href = "data:application/pdf;base64," + r.base64; a.download = r.fileName || "Certificate-Preview.pdf"; a.click(); }
+      } finally { b.disabled = false; }
+    };
+  }
+  var mo = new MutationObserver(mountCertDesigner);
+  function boot() { mountCertDesigner(); mo.observe(document.body, { childList: true, subtree: true }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
+</script>
+
 </body>
 </html>
