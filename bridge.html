@@ -27176,5 +27176,164 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
 </script>
+<script id="vic-ai-doc-intake-wizard">
+(function(){
+  var apiHost = "https://" + "https://thevictorias.com.ng";
+  async function bridgePost(action, payload) {
+    var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("clientToken") || "";
+    var url = (document.getElementById("webappUrl") || {}).value || apiHost;
+    var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+      body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
+    });
+    return r.json();
+  }
+
+  window.openAiDocWizard = function(opts) {
+    opts = opts || {};
+    var old = document.getElementById("vicAiDocWizardModal");
+    if (old) old.remove();
+    var m = document.createElement("div");
+    m.id = "vicAiDocWizardModal";
+    m.className = "fixed inset-0 z-[9999] bg-black/80 flex items-center justify-center p-4 text-xs";
+    m.innerHTML =
+      '<div class="bg-slate-900 border border-emerald-700/60 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">' +
+        '<div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">' +
+          '<div><h3 class="text-sm font-bold text-emerald-300"><i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i> AI Document Drafting Assistant · ' + (opts.label || opts.docId || "Document") + '</h3>' +
+          '<p class="text-[11px] text-slate-400">Answer a few quick questions so the AI customizes titles, recipients, and terms automatically.</p></div>' +
+          '<button type="button" id="vicWizCloseX" class="text-slate-400 hover:text-white text-sm">✕</button>' +
+        '</div>' +
+        '<div class="p-5 overflow-y-auto space-y-3.5">' +
+          '<div><label class="text-[11px] text-emerald-200 font-semibold block mb-1">1. What is the main title of this document?</label>' +
+            '<input id="vicWizTitle" type="text" value="' + (opts.label || "Official Letter") + '" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white" /></div>' +
+          '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' +
+            '<div><label class="text-[11px] text-emerald-200 font-semibold block mb-1">2. How many organizations / recipients are you sending this to?</label>' +
+              '<input id="vicWizCount" type="number" min="1" max="50" value="1" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono" /></div>' +
+            '<div><label class="text-[11px] text-emerald-200 font-semibold block mb-1">3. Do all recipients use the same document title?</label>' +
+              '<select id="vicWizSameTitle" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"><option value="yes">Yes — same title for all</option><option value="no">No — custom title per recipient</option></select></div>' +
+          '</div>' +
+          '<div><label class="text-[11px] text-emerald-200 font-semibold block mb-1">4. Enter recipient details (Name, Email, Custom Title if different, &amp; tailored notes):</label>' +
+            '<div id="vicWizRecipientsList" class="space-y-2"></div></div>' +
+          '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' +
+            '<div><label class="text-[11px] text-slate-300 block mb-1">5. Output Format</label>' +
+              '<select id="vicWizFormat" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"><option value="docx">Word (.docx)</option><option value="pdf">PDF (.pdf)</option><option value="pptx">PowerPoint (.pptx)</option></select></div>' +
+            '<div><label class="text-[11px] text-slate-300 block mb-1">6. Budget / Fees / Reference (Optional)</label>' +
+              '<input id="vicWizAmount" type="text" placeholder="e.g. NGN 250,000 or Ref #2026" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white" /></div>' +
+          '</div>' +
+          '<div><label class="text-[11px] text-emerald-200 font-semibold block mb-1">7. Core Purpose, Deliverables &amp; Instructions for the AI *</label>' +
+            '<textarea id="vicWizScope" rows="3" placeholder="Describe what this document should achieve, key terms, dates, and tone…" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">' + (opts.prefillScope || "") + '</textarea></div>' +
+          '<div id="vicWizStatus" class="text-[11px] text-amber-300"></div>' +
+        '</div>' +
+        '<div class="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">' +
+          '<button type="button" id="vicWizCancelBtn" class="px-3.5 py-2 rounded-lg bg-slate-800 text-slate-300">Cancel</button>' +
+          '<button type="button" id="vicWizGenerateBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Generate Customized Document(s)</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
+    document.getElementById("vicWizCloseX").onclick = document.getElementById("vicWizCancelBtn").onclick = function() { m.remove(); };
+    function renderRecipientRows() {
+      var count = Math.max(1, Math.min(50, Number(document.getElementById("vicWizCount").value || 1)));
+      var same = document.getElementById("vicWizSameTitle").value === "yes";
+      var wrap = document.getElementById("vicWizRecipientsList");
+      var oldVals = Array.from(wrap.querySelectorAll("[data-rec-row]")).map(function(r) {
+        return { name: r.querySelector("[data-r-name]").value, email: r.querySelector("[data-r-email]").value, title: r.querySelector("[data-r-title]").value, notes: r.querySelector("[data-r-notes]").value };
+      });
+      wrap.innerHTML = "";
+      for (var i = 0; i < count; i++) {
+        var prev = oldVals[i] || (i === 0 ? { name: opts.prefillRecipient || "", email: opts.prefillEmail || "", title: "", notes: "" } : { name: "", email: "", title: "", notes: "" });
+        var row = document.createElement("div");
+        row.setAttribute("data-rec-row", i);
+        row.className = "p-2.5 rounded-lg bg-slate-950 border border-slate-800 grid grid-cols-1 md:grid-cols-12 gap-2";
+        row.innerHTML =
+          '<div class="' + (same ? 'md:col-span-5' : 'md:col-span-3') + '"><input data-r-name type="text" placeholder="Recipient #' + (i + 1) + ' Name (e.g. Greenfield Academy)" value="' + prev.name.replace(/"/g, "&quot;") + '" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white" /></div>' +
+          '<div class="md:col-span-3"><input data-r-email type="email" placeholder="Email (optional)" value="' + prev.email.replace(/"/g, "&quot;") + '" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white" /></div>' +
+          (same ? '' : '<div class="md:col-span-3"><input data-r-title type="text" placeholder="Custom Title for #' + (i + 1) + '" value="' + prev.title.replace(/"/g, "&quot;") + '" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-amber-200" /></div>') +
+          '<div class="' + (same ? 'md:col-span-4' : 'md:col-span-3') + '"><input data-r-notes type="text" placeholder="Tailored note / address" value="' + prev.notes.replace(/"/g, "&quot;") + '" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white" /></div>';
+        if (same) { var hid = document.createElement("input"); hid.type = "hidden"; hid.setAttribute("data-r-title", ""); row.appendChild(hid); }
+        wrap.appendChild(row);
+      }
+    }
+    document.getElementById("vicWizCount").addEventListener("input", renderRecipientRows);
+    document.getElementById("vicWizSameTitle").addEventListener("change", renderRecipientRows);
+    renderRecipientRows();
+
+    document.getElementById("vicWizGenerateBtn").onclick = async function() {
+      var scope = (document.getElementById("vicWizScope").value || "").trim();
+      var baseTitle = (document.getElementById("vicWizTitle").value || "").trim();
+      var recs = Array.from(document.querySelectorAll("#vicWizRecipientsList [data-rec-row]")).map(function(r) {
+        return { name: r.querySelector("[data-r-name]").value.trim(), email: r.querySelector("[data-r-email]").value.trim(), customTitle: r.querySelector("[data-r-title]").value.trim(), notes: r.querySelector("[data-r-notes]").value.trim() };
+      }).filter(function(x) { return x.name; });
+      if (!recs.length || !scope) { document.getElementById("vicWizStatus").textContent = "Please enter at least 1 recipient name and the core purpose/instructions."; return; }
+      var btn = this, st = document.getElementById("vicWizStatus");
+      btn.disabled = true; btn.textContent = "AI Drafting " + recs.length + " Document(s)…";
+      st.textContent = "Generating tailored executive document(s) with client branding & varied layouts…";
+      try {
+        var cid = (document.getElementById("docStudioClientId") || {}).value || window.SELECTED_CLIENT_ID || localStorage.getItem("clientId") || "MASTER";
+        var res = await bridgePost("agent-generate-batch-documents", {
+          clientId: cid, docId: opts.docId || "business_letter", baseTitle: baseTitle,
+          format: document.getElementById("vicWizFormat").value || "docx",
+          sharedInputs: { purpose: scope, keyTerms: scope, amount: document.getElementById("vicWizAmount").value.trim(), fees: document.getElementById("vicWizAmount").value.trim() },
+          recipients: recs
+        });
+        st.textContent = (res && res.message) || "Generated and sent to Pending Approvals!";
+        if (typeof showToast === "function") showToast(st.textContent, res && res.success ? "success" : "error");
+        if (res && res.success) setTimeout(function() { m.remove(); }, 1200);
+      } finally { btn.disabled = false; btn.textContent = "Generate Customized Document(s)"; }
+    };
+  };
+
+  window.openReissueDocumentModal = function(fileId, currentTitle) {
+    openAiDocWizard({ docId: "reissue", label: "Re-Issue / Send to New Receiver: " + (currentTitle || fileId), prefillScope: "Re-issue and adapt document " + fileId + " for the new recipient(s) listed above." });
+    var btn = document.getElementById("vicWizGenerateBtn");
+    if (btn) {
+      btn.onclick = async function() {
+        var rRow = document.querySelector("#vicWizRecipientsList [data-rec-row]");
+        var newName = rRow ? rRow.querySelector("[data-r-name]").value.trim() : "";
+        if (!newName) return;
+        btn.disabled = true; btn.textContent = "Re-Issuing…";
+        try {
+          var res = await bridgePost("agent-reissue-document", {
+            sourceFileId: fileId, newRecipientName: newName,
+            newRecipientEmail: rRow.querySelector("[data-r-email]").value.trim(),
+            newTitle: document.getElementById("vicWizTitle").value.trim(),
+            format: document.getElementById("vicWizFormat").value || "docx",
+            adjustmentNotes: document.getElementById("vicWizScope").value.trim()
+          });
+          if (typeof showToast === "function") showToast((res && res.message) || "Re-issued to Pending Approvals!", res && res.success ? "success" : "error");
+          if (res && res.success) document.getElementById("vicAiDocWizardModal").remove();
+        } finally { btn.disabled = false; }
+      };
+    }
+  };
+
+  // Intercept document card clicks in Studio & Client Portal to launch the AI Intake Wizard + inject "Re-Issue / Send to New Receiver" buttons on existing files
+  document.addEventListener("click", function(e) {
+    var card = e.target.closest("#view-agent-doc-studio [onclick*='openGenerateDocModal'], #view-agent-doc-studio [data-doc-id], #clientDocCatalog [data-doc-id]");
+    if (!card || e.target.closest("#vicCustomChainCard") || e.target.closest("#vicAiDocWizardModal")) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var oc = card.getAttribute("onclick") || "";
+    var m = oc.match(/['"]([a-z0-9_]{3,})['"]/i);
+    var docId = card.getAttribute("data-doc-id") || (m ? m[1] : "business_letter");
+    var tEl = card.querySelector("h4, h5, .font-semibold, .font-bold");
+    openAiDocWizard({ docId: docId, label: tEl ? tEl.textContent.trim() : docId });
+  }, true);
+
+  setInterval(function() {
+    document.querySelectorAll("[data-file-id]").forEach(function(el) {
+      if (el.dataset.vicReissueWired) return;
+      el.dataset.vicReissueWired = "1";
+      var fid = el.getAttribute("data-file-id");
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ml-2 px-2 py-0.5 rounded bg-amber-900/60 hover:bg-amber-800 text-amber-200 text-[10px] font-semibold";
+      b.textContent = "Re-Issue / New Receiver";
+      b.onclick = function(ev) { ev.stopPropagation(); openReissueDocumentModal(fid, el.getAttribute("data-file-name") || fid); };
+      el.appendChild(b);
+    });
+  }, 1500);
+})();
+</script>
+
 </body>
 </html>
