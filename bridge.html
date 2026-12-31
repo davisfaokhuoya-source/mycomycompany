@@ -26852,7 +26852,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
     return r.json();
   }
   function mountCertDesigner() {
-    var acad = document.getElementById("view-academy") || document.getElementById("view-agent-academy");
+    var acad = document.getElementById("view-assessments") || document.getElementById("view-agent-assessments") || document.getElementById("view-learning") || document.getElementById("view-academy") || document.getElementById("view-agent-academy");
     if (!acad || document.getElementById("vicCertDesignerBox")) return;
     var box = document.createElement("div");
     box.id = "vicCertDesignerBox";
@@ -27038,6 +27038,96 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 
   var mo = new MutationObserver(enhanceCertPreview);
   function boot() { enhanceCertPreview(); mo.observe(document.body, { childList: true, subtree: true }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
+</script>
+
+<script id="vic-career-autopen-and-assessment-deletes">
+(function(){
+  var apiHost = "https://" + "https://thevictorias.com.ng";
+  async function api(action, payload) {
+    var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || "";
+    var url = (document.getElementById("webappUrl") || {}).value || apiHost;
+    var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+      body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
+    });
+    return r.json();
+  }
+
+  function syncCareerAndAssessments() {
+    // 1. Auto-show Career Hub section on FX & Career Prices without needing dropdown toggle + clean legacy copy
+    var pr = document.getElementById("view-pricing");
+    if (pr && !pr.classList.contains("hidden")) {
+      var careerSec = document.getElementById("pricingSec-career");
+      if (careerSec && careerSec.classList.contains("hidden")) {
+        careerSec.classList.remove("hidden");
+        careerSec.style.display = "block";
+      }
+      var secSel = pr.querySelector("select");
+      if (secSel && secSel.value === "career" && !secSel.dataset.vicAutoTriggered) {
+        secSel.dataset.vicAutoTriggered = "1";
+        secSel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      pr.querySelectorAll("p, div, span").forEach(function(el) {
+        if (el.children.length > 0) return;
+        var t = (el.textContent || "").trim();
+        if (t === "Unit rates, FX, add-ons and Career Hub prices.") el.textContent = "Unit rates, FX & Career Hub compliance prices (Pay-As-You-Go).";
+        if (/^Ready — d+ add-ons, FX/i.test(t)) el.textContent = t.replace(/Ready — d+ add-ons,/i, "Ready — Pay-As-You-Go,");
+      });
+    }
+
+    // 2. Relocate Per-Course Certificate Studio into Learning / Assessments view if available
+    var certBox = document.getElementById("vicCertDesignerBox");
+    var assessView = document.getElementById("view-assessments") || document.getElementById("view-agent-assessments") || document.getElementById("view-learning");
+    if (certBox && assessView && certBox.parentElement !== assessView) {
+      assessView.appendChild(certBox);
+    }
+
+    // 3. Inject Delete buttons on every assessment, question, submission, and certificate row inside Learning/Assessments
+    var scope = assessView || document.getElementById("view-academy") || document.getElementById("view-agent-academy");
+    if (scope && !scope.classList.contains("hidden")) {
+      scope.querySelectorAll("[data-assessment-id], [data-exam-id], [data-question-id], [data-submission-id], [data-cert-code], tr, .bg-slate-900.border").forEach(function(row) {
+        if (row.closest("#vicCertDesignerBox") || row.dataset.vicDelWired) return;
+        var aid = row.getAttribute("data-assessment-id") || row.getAttribute("data-exam-id") || "";
+        var qid = row.getAttribute("data-question-id") || "";
+        var sid = row.getAttribute("data-submission-id") || "";
+        var ccode = row.getAttribute("data-cert-code") || "";
+        if (!aid && !qid && !sid && !ccode) {
+          var txt = row.textContent || "";
+          var m = txt.match(/(ASM-[A-Z0-9]+|EXM-[A-Z0-9]+|QST-[A-Z0-9]+|SUB-[A-Z0-9]+|VIC-CERT-[A-Z0-9]+)/);
+          if (m) {
+            if (m[1].startsWith("VIC-CERT-")) ccode = m[1];
+            else if (m[1].startsWith("QST-")) qid = m[1];
+            else if (m[1].startsWith("SUB-")) sid = m[1];
+            else aid = m[1];
+          }
+        }
+        if (!aid && !qid && !sid && !ccode) return;
+        row.dataset.vicDelWired = "1";
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ml-2 px-2 py-1 rounded bg-red-950/80 hover:bg-red-900 text-red-200 border border-red-800/60 text-[11px] font-semibold";
+        btn.textContent = "Delete";
+        btn.onclick = async function(e) {
+          e.stopPropagation();
+          if (!confirm("Delete this item permanently?")) return;
+          if (ccode) await api("admin-delete-certificate", { certCode: ccode });
+          else if (qid) await api("admin-delete-assessment-question", { questionId: qid, assessmentId: aid });
+          else if (sid) await api("admin-delete-assessment-submission", { submissionId: sid });
+          else if (aid) await api("admin-delete-assessment", { assessmentId: aid });
+          row.remove();
+          if (typeof showToast === "function") showToast("Deleted successfully.", "success");
+        };
+        var targetCell = row.querySelector("td:last-child, .flex.items-center:last-child") || row;
+        targetCell.appendChild(btn);
+      });
+    }
+  }
+
+  var mo = new MutationObserver(syncCareerAndAssessments);
+  function boot() { syncCareerAndAssessments(); mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
 </script>
