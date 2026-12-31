@@ -1,0 +1,93 @@
+================================================================================
+THE VICTORIAS OPERATIONS & DIGITAL PLATFORM — SYSTEM ARCHITECTURE & MODULE GUIDE
+================================================================================
+
+1. TWO-TIER DEPLOYMENT & DATABASE ARCHITECTURE
+--------------------------------------------------------------------------------
+- Frontend Layer (GitHub Pages: https://thevictorias.com.ng)
+  Static HTML/JS portals:
+  * index.html            -> Public homepage & dynamic Career Hub additional services
+  * interest.html         -> Public Pay-As-You-Go onboarding & intake form
+  * bridge.html           -> Super Admin & Assigned Admin Command Bridge
+  * client-dashboard.html -> Client Portal (PAYG wallet, compliance, docs, messages)
+  * career.html           -> Career Hub & Partner Client Onboarding
+  * trainings.html        -> Academy courses, exams & tamper-evident PDF certificates
+
+- Backend API Gateway (Render: https://thevictorias.com.ng)
+  * Entry & Express App: src/index.js -> src/app.js
+  * Central RPC Bridge:  POST /v1/bridge (src/routes/bridge.js)
+  * Public Endpoints:    GET /health, GET /v1/public/career-services
+  * Webhooks:            /v1/webhooks/flutterwave, /v1/webhooks/paystack, /v1/webhooks/whatsapp
+  * OAuth Callback:      /v1/oauth/callback
+  * Database:            MongoDB Atlas (src/lib/mongo.js)
+
+2. ROLE INTERACTION MATRIX (PUBLIC, CLIENT, ASSIGNED ADMIN, SUPER ADMIN)
+--------------------------------------------------------------------------------
+- Public Visitors (Unauthenticated):
+  * View dynamic Career Hub services (CAC, SCUML, etc.) when toggled Visible ON.
+  * Submit Pay-As-You-Go onboarding applications (agent-submit-interest-application).
+  * Book consultation appointments (agent-submit-appointment).
+  * Verify Academy certificates publicly via verification code (verifyCertificate).
+
+- Clients (Client Portal — client-dashboard.html):
+  * Top up Pay-As-You-Go wallet via Flutterwave / Paystack (server-priced intents).
+  * Request & download approved documents from the 77-type universal & sector catalog.
+  * Upload statutory compliance filings & inspect Global Corporate Compliance checklists.
+  * Receive OAuth authorization links & updates via Email and In-App Messages.
+
+- Assigned Admins (Command Bridge — bridge.html):
+  * Operate assigned client workspaces, edit PAYG service rates, and track session time
+    via the auto-counting header timer (with manual minute adjustment & approval).
+  * Generate single documents or multi-document chains (Doc 1 -> Doc 2 -> Doc 3) via
+    the 4-stage AI pipeline and review/approve outputs in Pending Approvals.
+  * Customize per-course Academy certificates & preview tamper-evident PDFs.
+
+- Super Admin (Command Bridge — bridge.html):
+  * Full system governance: manage staff RBAC permissions, encrypted OAuth/AI/Billing
+    secrets vault (src/services/platformSecrets.js), Ops Monitor health/costs/jobs,
+    and Career Hub homepage service visibility.
+
+3. CORE MODULES & FRONTEND-TO-BACKEND CALL CHAINS
+--------------------------------------------------------------------------------
+A. 4-Stage AI Document Studio & Custom Chained Document Builder
+   - Frontend: bridge.html (#view-agent-doc-studio, #vicCustomChainCard)
+   - Backend:  src/handlers/documents.js, src/services/document-pack-chain.js,
+               src/core/documents.js, src/data/full-document-catalog.js (+ part2, part3)
+   - Flow:     1) Deep client/jurisdiction context assembly -> 2) Multi-section AI JSON
+               drafting -> 3) Self-critique QA retry gate (eliminates placeholders/thin
+               prose) -> 4) Brand-locked rendering (client colors/logo) across 6 randomized
+               layout archetypes (executive_brief, editorial_two_column, corporate_grid,
+               modern_sidebar_accent, boardroom_dossier, consultancy_matrix).
+               100% of outputs land in Pending Approvals before client delivery.
+
+B. Pay-As-You-Go Billing & Auto-Counting Admin Timer
+   - Frontend: bridge.html (#view-payg-pricing, #vicAdminClientTimerPill),
+               client-dashboard.html, interest.html
+   - Backend:  src/handlers/billing.js, src/handlers/dashboard-complete.js
+   - Actions:  agent-get-billing-catalog, admin-set-payg-rates, createPaymentIntent
+               (server-computed SKU pricing only), admin-approve-client-time.
+               Legacy subscription tiers & add-on mutations return error 4901.
+
+C. Encrypted OAuth Secrets Vault & Authorization Link Approval Modal
+   - Frontend: bridge.html (#view-platform-secrets, #vicIntApproveModal)
+   - Backend:  src/services/platformSecrets.js, src/services/oauth-integrations.js,
+               src/services/social.js, src/handlers/dashboard-complete.js
+   - Actions:  admin-list-platform-secrets, admin-set-platform-secret,
+               admin-send-integration-link (sends link via Email + In-App Message).
+
+D. Per-Course Tamper-Evident Certificate Studio
+   - Frontend: bridge.html (#vicCertDesignerBox), trainings.html
+   - Backend:  src/services/certificate-pdf.js, src/handlers/dashboard-complete.js,
+               src/handlers/academy-secure.js
+   - Security: Diagonal serial micro-watermark, vector guilloche border & corner
+               rosettes, and HMAC-SHA256 cryptographic tamper seal.
+   - Actions:  admin-get-course-certificate-design, admin-save-course-certificate-design,
+               admin-preview-course-certificate, academyDownloadCertificate.
+
+E. Career Hub Additional Services & Homepage Visibility Sync
+   - Frontend: bridge.html (#vicCareerCrudPanel), index.html (#vicDynamicCareerServicesSection)
+   - Backend:  src/handlers/dashboard-complete.js, src/app.js (GET /v1/public/career-services)
+   - Actions:  admin-list-career-services, admin-save-career-service,
+               admin-toggle-career-service, admin-delete-career-service.
+               Section auto-hides on index.html whenever 0 items are toggled Visible ON.
+================================================================================
