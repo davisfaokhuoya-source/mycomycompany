@@ -106,7 +106,8 @@
   // Intercept fetch responses to trigger 30s countdown ONLY when an active session expires
   const origFetch = window.fetch;
   window.fetch = async function(...args) {
-    const res = await origFetch.apply(this, args);
+    const res = await origFetch.apply(this, args); // NETWORK_OR_HOST_FAILURE_GUARD
+    if (!res || res.status === 0) return res;
     try {
       const url = String(args[0] || "");
       const bodyStr = args[1] && typeof args[1].body === "string" ? args[1].body : "";
@@ -116,7 +117,7 @@
         clone.json().then(data => {
           const msg = String((data && (data.message || data.error)) || "");
           const code = String((data && data.errorCode) || "");
-          if ((res.status === 401 || code === "4101" || /session expired/i.test(msg)) && !isLoginScreenVisible() && hasLiveSession()) {
+          if ((code === "4101" || /session expired|please login again|please sign in again/i.test(msg)) && !isLoginScreenVisible() && hasLiveSession()) {
             window.vicTriggerSessionExpiryCountdown();
           }
         }).catch(() => {});
