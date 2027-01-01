@@ -27770,5 +27770,49 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   setInterval(syncStudioSubmenu, 350);
 })();
 </script>
+
+<script id="vic-cert-studio-container-fix-v7">
+(function(){
+  function showCertificateStudioView() {
+    // 1. Find the visible main content area where [id^='view-'] sections live
+    var refView = document.getElementById("view-assessment-certificates") || document.getElementById("view-assessment-students") || document.querySelector("[id^='view-']");
+    var host = (refView && refView.parentElement) || document.querySelector("main") || document.body;
+
+    // 2. Ensure #view-certificate-studio exists inside that exact host container
+    var sv = document.getElementById("view-certificate-studio");
+    if (sv && sv.parentElement !== host) {
+      host.appendChild(sv);
+    }
+
+    // 3. Hide all other [id^='view-'] siblings and force-show #view-certificate-studio + any hidden ancestor
+    document.querySelectorAll("[id^='view-']").forEach(function(v) {
+      if (v.id !== "view-certificate-studio") {
+        v.classList.add("hidden");
+        v.style.display = "none";
+      }
+    });
+    if (sv) {
+      sv.classList.remove("hidden");
+      sv.style.display = "block";
+      var p = sv.parentElement;
+      while (p && p !== document.body) {
+        if (p.classList.contains("hidden")) p.classList.remove("hidden");
+        if (getComputedStyle(p).display === "none") p.style.display = "block";
+        p = p.parentElement;
+      }
+    }
+  }
+
+  document.addEventListener("click", function(e) {
+    var btn = e.target.closest("#nav-certificate-studio-item");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    showCertificateStudioView();
+    setTimeout(showCertificateStudioView, 60);
+    setTimeout(showCertificateStudioView, 250);
+  }, true);
+})();
+</script>
 </body>
 </html>
