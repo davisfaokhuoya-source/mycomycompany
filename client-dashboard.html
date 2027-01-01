@@ -14236,6 +14236,51 @@ window.__VIC_FLAGS = Object.assign({
 })();
 </script>
 
+
+<script id="vic-client-doc-star-rating">
+(function(){
+  var apiHost = "https://https://thevictorias.com.ng";
+  async function submitStarRating(fileId, docType, stars, note, badgeEl) {
+    var tok = localStorage.getItem("clientToken") || sessionStorage.getItem("clientToken") || localStorage.getItem("VIC_CLIENT_TOKEN") || "";
+    var r = await fetch(apiHost + "/v1/bridge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+      body: JSON.stringify({ domain: "agent", action: "client-rate-document", fileId: fileId, docType: docType || "business_letter", rating: stars, comment: note || "" })
+    }).then(function(x) { return x.json(); }).catch(function() { return null; });
+    if (badgeEl) badgeEl.textContent = "Rated " + stars + "/5 ★ (AI Studied)";
+    if (typeof showToast === "function" && r && r.message) showToast(r.message, "success");
+  }
+
+  setInterval(function() {
+    document.querySelectorAll("[data-file-id]").forEach(function(row) {
+      if (row.dataset.vicStarWired) return;
+      row.dataset.vicStarWired = "1";
+      var fid = row.getAttribute("data-file-id");
+      var dtype = row.getAttribute("data-doc-type") || "business_letter";
+      var wrap = document.createElement("span");
+      wrap.className = "inline-flex items-center gap-1 ml-2 px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px]";
+      wrap.innerHTML = '<span class="text-slate-400 mr-0.5">Rate:</span>' +
+        [1, 2, 3, 4, 5].map(function(n) {
+          return '<button type="button" data-star="' + n + '" title="Rate ' + n + ' out of 5 stars" class="text-slate-500 hover:text-amber-400 transition">★</button>';
+        }).join("") +
+        '<span data-star-msg class="text-[10px] text-emerald-300 ml-1"></span>';
+
+      wrap.querySelectorAll("[data-star]").forEach(function(btn) {
+        btn.onclick = function(e) {
+          e.stopPropagation();
+          var val = Number(btn.getAttribute("data-star"));
+          wrap.querySelectorAll("[data-star]").forEach(function(s, idx) {
+            s.className = idx < val ? "text-amber-400" : "text-slate-600";
+          });
+          var note = prompt("Optional feedback for the AI (e.g. What did you like or want improved in this document?):", "") || "";
+          submitStarRating(fid, dtype, val, note, wrap.querySelector("[data-star-msg]"));
+        };
+      });
+      row.appendChild(wrap);
+    });
+  }, 1500);
+})();
+</script>
 </body>
 
 </html>
