@@ -27040,7 +27040,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 </script>
 <script id="vic-deep-question-doc-wizard">
 (function(){
-  var apiHost = "https://https://thevictorias.com.ng";
+  var apiHost = "https://app.thevictorias.com.ng";
   async function bridgePost(action, payload) {
     var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("clientToken") || "";
     var url = (document.getElementById("webappUrl") || {}).value || apiHost;
@@ -27216,7 +27216,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 
 <script id="vic-ai-learning-feedback-hook">
 (function(){
-  var apiHost = "https://https://thevictorias.com.ng";
+  var apiHost = "https://app.thevictorias.com.ng";
   async function postLearn(action, payload) {
     var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || "";
     var url = (document.getElementById("webappUrl") || {}).value || apiHost;
@@ -27290,7 +27290,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 </script>
 <script id="vic-dedicated-cert-studio-v2">
 (function(){
-  var apiHost = "https://https://thevictorias.com.ng";
+  var apiHost = "https://app.thevictorias.com.ng";
   var state = { brandLogo: "", sig1: "", sig2: "", p1Logo: "", p2Logo: "", p3Logo: "" };
 
   async function api(action, payload) {
@@ -27494,38 +27494,43 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 
 
 
+
+
 <script id="vic-final-wizard-and-cert-nav">
 (function(){
-  var apiHost = "https://https://thevictorias.com.ng";
+  var apiHost = ["https:/", "app." + "thevictorias.com.ng"].join("/");
   window.VIC_API_BASE = apiHost;
 
-  // 1. Physically remove the old static document form modal so it can NEVER appear
-  var oldFormModal = document.getElementById("generateDocumentModal");
-  if (oldFormModal) oldFormModal.remove();
+  // 1. Delete the old static document form modal completely so it can never appear
+  var oldModal = document.getElementById("generateDocumentModal");
+  if (oldModal) oldModal.remove();
 
-  // 2. Intercept ANY document card click in Studio or Client Portal -> launch AI Guided Interview Wizard
+  // 2. Any document card click in Studio or Client Portal opens the AI Guided Interview Wizard
   document.addEventListener("click", function(e) {
-    var card = e.target.closest("#view-agent-doc-studio [data-doc-id], #view-agent-doc-studio .cursor-pointer, #clientDocCatalog [data-doc-id], #clientDocCatalog .cursor-pointer");
-    if (!card || card.closest("#vicCustomChainCard") || card.closest("#vicAiDocWizardModal") || card.closest("#vicVisibleAiWizBanner")) return;
-    if (card.tagName === "SELECT" || card.tagName === "INPUT" || card.tagName === "BUTTON") return;
+    var el = e.target.closest("[onclick*='openGenerateDocModal'], [onclick*='openAiDocWizard'], #view-agent-doc-studio [data-doc-id], #clientDocCatalog [data-doc-id]");
+    if (!el || el.closest("#vicCustomChainCard") || el.closest("#vicAiDocWizardModal") || el.closest("#vicVisibleAiWizBanner")) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    var docId = card.getAttribute("data-doc-id") || "";
-    var tEl = card.querySelector("h4, h5, .font-semibold, .font-bold");
-    var label = tEl ? tEl.textContent.trim() : (docId || "Official Document");
-    if (!docId) docId = label.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    var oc = el.getAttribute("onclick") || "";
+    var m = oc.match(/['"]([a-z0-9_]{3,})['"]/i);
+    var docId = el.getAttribute("data-doc-id") || (m ? m[1] : "business_letter");
+    var tEl = el.querySelector("h4, h5, .font-semibold, .font-bold");
+    var label = tEl ? tEl.textContent.trim() : docId.replace(/_/g, " ");
     if (typeof window.openAiDocWizard === "function") {
       window.openAiDocWizard({ docId: docId, label: label });
     }
   }, true);
 
-  // 3. Clean Certificate Studio left-menu button (completely decoupled from Assessment portal)
-  function wireCertStudioNav() {
-    var btn = document.getElementById("nav-certificate-studio-menu");
-    if (btn && !btn.dataset.vicFinalNav) {
-      btn.dataset.vicFinalNav = "1";
-      var fresh = btn.cloneNode(true);
-      btn.parentNode.replaceChild(fresh, btn);
+  // 3. Clean Certificate Studio left-menu item (remove cloned Assessment onclick/data attrs)
+  setInterval(function() {
+    var mBtn = document.getElementById("nav-certificate-studio");
+    if (mBtn && !mBtn.dataset.vicIsolated) {
+      mBtn.dataset.vicIsolated = "1";
+      mBtn.removeAttribute("onclick");
+      mBtn.removeAttribute("data-view");
+      mBtn.removeAttribute("data-section");
+      var fresh = mBtn.cloneNode(true);
+      mBtn.parentNode.replaceChild(fresh, mBtn);
       fresh.addEventListener("click", function(e) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -27540,8 +27545,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
         }
       }, true);
     }
-  }
-  setInterval(wireCertStudioNav, 500);
+  }, 400);
 })();
 </script>
 </body>
