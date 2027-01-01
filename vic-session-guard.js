@@ -14,6 +14,7 @@
   let countdownTimer = null;
   let countdownActive = false;
   let loggedOutState = true;
+  let _lastLoginAt = Date.now();
 
   function hasLiveSession() {
     for (const s of [localStorage, sessionStorage]) {
@@ -112,12 +113,13 @@
       const url = String(args[0] || "");
       const bodyStr = args[1] && typeof args[1].body === "string" ? args[1].body : "";
       const isLoginAttempt = /"action"\s*:\s*"login"/i.test(bodyStr);
+      if (isLoginAttempt) _lastLoginAt = Date.now();
       if (url.includes("thevictorias.com.ng") && !isLoginAttempt) {
         const clone = res.clone();
         clone.json().then(data => {
           const msg = String((data && (data.message || data.error)) || "");
           const code = String((data && data.errorCode) || "");
-          if (code === "4101" && !isLoginScreenVisible() && hasLiveSession() && !/compliance-directory|billing-catalog|career-services|list-document-catalog/i.test(String(args[1] && args[1].body || ""))) {
+          if (code === "4101" && (Date.now() - _lastLoginAt > 15000) && !isLoginScreenVisible() && hasLiveSession() && !/compliance-directory|billing-catalog|career-services|list-document-catalog/i.test(String(args[1] && args[1].body || ""))) {
             window.vicTriggerSessionExpiryCountdown();
           }
         }).catch(() => {});
