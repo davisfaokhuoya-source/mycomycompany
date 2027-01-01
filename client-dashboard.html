@@ -14512,6 +14512,48 @@ window.__VIC_FLAGS = Object.assign({
 })();
 </script>
 
+
+<script id="vic-doc-wizard-signature-upload">
+(function(){
+  window._vicWizardSigBase64 = "";
+  setInterval(function() {
+    var modal = document.getElementById("vicConvAiWizard");
+    if (!modal) { window._vicWizardSigBase64 = ""; return; }
+    var qText = (modal.textContent || "");
+    if (/4. Who is signing this document?/i.test(qText) && !document.getElementById("vicWizSigFileWrap")) {
+      var inp = document.getElementById("vicStepInput");
+      if (!inp || !inp.parentNode) return;
+      var wrap = document.createElement("div");
+      wrap.id = "vicWizSigFileWrap";
+      wrap.className = "mt-2 pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2";
+      wrap.innerHTML = '<label class="text-[11px] text-sky-300 font-semibold">Optional · Upload Signature Image (PNG/JPG to append onto document):</label><input id="vicWizSigFile" type="file" accept="image/*" class="text-[11px] text-slate-300 bg-slate-900 border border-slate-700 rounded px-2 py-1" />';
+      inp.parentNode.appendChild(wrap);
+      document.getElementById("vicWizSigFile").onchange = function(e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        var rd = new FileReader();
+        rd.onload = function() { window._vicWizardSigBase64 = String(rd.result || ""); };
+        rd.readAsDataURL(f);
+      };
+    }
+  }, 300);
+
+  var origFetch = window.fetch;
+  window.fetch = function(input, init) {
+    try {
+      var u = typeof input === "string" ? input : (input && input.url) || "";
+      if (u.includes("/v1/bridge") && init && typeof init.body === "string" && window._vicWizardSigBase64) {
+        var b = JSON.parse(init.body);
+        if (b.action === "agent-generate-batch-documents" && b.sharedInputs) {
+          b.sharedInputs.signatureBase64 = window._vicWizardSigBase64;
+          init.body = JSON.stringify(b);
+        }
+      }
+    } catch (_) {}
+    return origFetch.apply(this, arguments);
+  };
+})();
+</script>
 </body>
 
 </html>
