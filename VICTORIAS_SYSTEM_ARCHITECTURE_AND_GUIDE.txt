@@ -1,93 +1,73 @@
 ================================================================================
-THE VICTORIAS OPERATIONS & DIGITAL PLATFORM — SYSTEM ARCHITECTURE & MODULE GUIDE
+THE VICTORIAS DIGITAL OPERATIONS PLATFORM — ARCHITECTURE & CONNECTION STATUS GUIDE
+Updated: 2027-01-01
 ================================================================================
 
-1. TWO-TIER DEPLOYMENT & DATABASE ARCHITECTURE
+PART A: SYSTEM ARCHITECTURE & HOW EVERYTHING CONNECTS
 --------------------------------------------------------------------------------
-- Frontend Layer (GitHub Pages: https://thevictorias.com.ng)
-  Static HTML/JS portals:
-  * index.html            -> Public homepage & dynamic Career Hub additional services
-  * interest.html         -> Public Pay-As-You-Go onboarding & intake form
-  * bridge.html           -> Super Admin & Assigned Admin Command Bridge
-  * client-dashboard.html -> Client Portal (PAYG wallet, compliance, docs, messages)
-  * career.html           -> Career Hub & Partner Client Onboarding
-  * trainings.html        -> Academy courses, exams & tamper-evident PDF certificates
+1. Two-Tier Production Topology
+   - Static Frontend (GitHub Pages: https://thevictorias.com.ng)
+     * index.html            -> Public homepage + dynamic Career Hub additional services
+     * interest.html         -> Public Pay-As-You-Go onboarding & intake form
+     * bridge.html           -> Super Admin & Assigned Admin Command Bridge
+     * client-dashboard.html -> Client Portal (PAYG wallet, compliance, docs, messages)
+     * career.html           -> Career Hub & Partner Client Onboarding
+     * trainings.html        -> Academy courses, exams & tamper-evident PDF certificates
+   - Backend API Gateway (Render: https://thevictorias.com.ng)
+     * Express Entry & Router: src/index.js -> src/app.js -> POST /v1/bridge (src/routes/bridge.js)
+     * Public Endpoints:       GET /health, GET /v1/public/career-services, GET /v1/verify-email
+     * Webhooks & Callbacks:   /v1/webhooks/flutterwave, /v1/webhooks/paystack,
+                               /v1/webhooks/whatsapp, /v1/oauth/callback
+     * Persistence Layer:      MongoDB Atlas (src/lib/mongo.js) + AES-256-GCM Secret Vault
 
-- Backend API Gateway (Render: https://thevictorias.com.ng)
-  * Entry & Express App: src/index.js -> src/app.js
-  * Central RPC Bridge:  POST /v1/bridge (src/routes/bridge.js)
-  * Public Endpoints:    GET /health, GET /v1/public/career-services
-  * Webhooks:            /v1/webhooks/flutterwave, /v1/webhooks/paystack, /v1/webhooks/whatsapp
-  * OAuth Callback:      /v1/oauth/callback
-  * Database:            MongoDB Atlas (src/lib/mongo.js)
+2. End-to-End Call Chains
+   - Browser Action -> POST https://thevictorias.com.ng { domain, action, ... }
+     with Bearer JWT -> Role/RBAC & 4901 PAYG Policy Gate -> Domain Handler -> MongoDB Atlas.
 
-2. ROLE INTERACTION MATRIX (PUBLIC, CLIENT, ASSIGNED ADMIN, SUPER ADMIN)
+PART B: WHAT IS BUILT & LIVE IN CODEBASE (100% IMPLEMENTED)
 --------------------------------------------------------------------------------
-- Public Visitors (Unauthenticated):
-  * View dynamic Career Hub services (CAC, SCUML, etc.) when toggled Visible ON.
-  * Submit Pay-As-You-Go onboarding applications (agent-submit-interest-application).
-  * Book consultation appointments (agent-submit-appointment).
-  * Verify Academy certificates publicly via verification code (verifyCertificate).
+1. 4-Stage AI Document Engine, Custom Chaining & Multi-Recipient Batching:
+   - 77+ universal & sector document catalog (src/data/full-document-catalog.js + part2/part3).
+   - Conversational AI Pre-Generation Wizard (per-recipient schema forms for Receipt, Invoice,
+     Proposals, Contracts, etc. across 1 to 50 receivers) + Custom Multi-Document Chaining +
+     Re-Issue / Clone for New Receiver.
+   - 6 randomized structural layout archetypes preserving client brand colors & logos.
+   - Strict Admin Approval gate: 100% of generated documents route to Pending Approvals.
+2. Pay-As-You-Go Billing, Server-Priced Payment Intents & Admin Time Tracker:
+   - Pure PAYG pricing (legacy subscription tiers & add-ons retired with error 4901).
+   - Server-computed SKU pricing in createPaymentIntent (src/handlers/billing.js).
+   - Auto-counting header session timer for assigned admins with manual adjustment & approval.
+3. Encrypted Secrets Vault & OAuth Link Approval Flow:
+   - AES-256-GCM encrypted vault (src/services/platformSecrets.js) wired to Social, Mailbox,
+     CRM, Billing, AI, and WhatsApp handlers.
+   - Authorization Link Approval Modal: displays generated OAuth URL with Approve & Send
+     (delivers via Email + In-App Message) or Dismiss.
+4. Per-Course Tamper-Evident Certificate Studio & Assessments Management:
+   - Real-time visual preview canvas + embedded PDF preview modal (src/services/certificate-pdf.js)
+     with diagonal serial micro-watermark, vector guilloche border, and SHA-256 tamper seal.
+   - Full Delete controls on assessments, questions, submissions, and certificates.
+5. Auto-Updating Compliance Engine & Career Hub Homepage Visibility Sync:
+   - Live compliance document counter & directory (agent-get-compliance-directory).
+   - Career Hub additional services (CAC, SCUML, etc.) with Visible ON/OFF toggle synced to index.html.
+6. 1-Click Email Verification Links:
+   - GET /v1/verify-email + auth-send-verification-link + portal auto-continuation (?verified=1).
 
-- Clients (Client Portal — client-dashboard.html):
-  * Top up Pay-As-You-Go wallet via Flutterwave / Paystack (server-priced intents).
-  * Request & download approved documents from the 77-type universal & sector catalog.
-  * Upload statutory compliance filings & inspect Global Corporate Compliance checklists.
-  * Receive OAuth authorization links & updates via Email and In-App Messages.
-
-- Assigned Admins (Command Bridge — bridge.html):
-  * Operate assigned client workspaces, edit PAYG service rates, and track session time
-    via the auto-counting header timer (with manual minute adjustment & approval).
-  * Generate single documents or multi-document chains (Doc 1 -> Doc 2 -> Doc 3) via
-    the 4-stage AI pipeline and review/approve outputs in Pending Approvals.
-  * Customize per-course Academy certificates & preview tamper-evident PDFs.
-
-- Super Admin (Command Bridge — bridge.html):
-  * Full system governance: manage staff RBAC permissions, encrypted OAuth/AI/Billing
-    secrets vault (src/services/platformSecrets.js), Ops Monitor health/costs/jobs,
-    and Career Hub homepage service visibility.
-
-3. CORE MODULES & FRONTEND-TO-BACKEND CALL CHAINS
+PART C: WHAT IS NOT YET CONNECTED (EXTERNAL CREDENTIALS & LIVE STAGING CHECKS)
 --------------------------------------------------------------------------------
-A. 4-Stage AI Document Studio & Custom Chained Document Builder
-   - Frontend: bridge.html (#view-agent-doc-studio, #vicCustomChainCard)
-   - Backend:  src/handlers/documents.js, src/services/document-pack-chain.js,
-               src/core/documents.js, src/data/full-document-catalog.js (+ part2, part3)
-   - Flow:     1) Deep client/jurisdiction context assembly -> 2) Multi-section AI JSON
-               drafting -> 3) Self-critique QA retry gate (eliminates placeholders/thin
-               prose) -> 4) Brand-locked rendering (client colors/logo) across 6 randomized
-               layout archetypes (executive_brief, editorial_two_column, corporate_grid,
-               modern_sidebar_accent, boardroom_dossier, consultancy_matrix).
-               100% of outputs land in Pending Approvals before client delivery.
-
-B. Pay-As-You-Go Billing & Auto-Counting Admin Timer
-   - Frontend: bridge.html (#view-payg-pricing, #vicAdminClientTimerPill),
-               client-dashboard.html, interest.html
-   - Backend:  src/handlers/billing.js, src/handlers/dashboard-complete.js
-   - Actions:  agent-get-billing-catalog, admin-set-payg-rates, createPaymentIntent
-               (server-computed SKU pricing only), admin-approve-client-time.
-               Legacy subscription tiers & add-on mutations return error 4901.
-
-C. Encrypted OAuth Secrets Vault & Authorization Link Approval Modal
-   - Frontend: bridge.html (#view-platform-secrets, #vicIntApproveModal)
-   - Backend:  src/services/platformSecrets.js, src/services/oauth-integrations.js,
-               src/services/social.js, src/handlers/dashboard-complete.js
-   - Actions:  admin-list-platform-secrets, admin-set-platform-secret,
-               admin-send-integration-link (sends link via Email + In-App Message).
-
-D. Per-Course Tamper-Evident Certificate Studio
-   - Frontend: bridge.html (#vicCertDesignerBox), trainings.html
-   - Backend:  src/services/certificate-pdf.js, src/handlers/dashboard-complete.js,
-               src/handlers/academy-secure.js
-   - Security: Diagonal serial micro-watermark, vector guilloche border & corner
-               rosettes, and HMAC-SHA256 cryptographic tamper seal.
-   - Actions:  admin-get-course-certificate-design, admin-save-course-certificate-design,
-               admin-preview-course-certificate, academyDownloadCertificate.
-
-E. Career Hub Additional Services & Homepage Visibility Sync
-   - Frontend: bridge.html (#vicCareerCrudPanel), index.html (#vicDynamicCareerServicesSection)
-   - Backend:  src/handlers/dashboard-complete.js, src/app.js (GET /v1/public/career-services)
-   - Actions:  admin-list-career-services, admin-save-career-service,
-               admin-toggle-career-service, admin-delete-career-service.
-               Section auto-hides on index.html whenever 0 items are toggled Visible ON.
+1. External OAuth App Registrations (Not Yet Connected by User):
+   - While Google/Gmail, HubSpot, and Instagram Client ID/Secret pairs are saved in the vault,
+     their authorized redirect URI (https://thevictorias.com.ng) must be
+     registered inside each external developer console, and remaining optional providers
+     (Microsoft 365, Zoho, Salesforce, LinkedIn, TikTok, X, Threads) still show "Not set" until
+     their Client ID & Secret are entered in System -> API keys & secrets.
+2. WhatsApp Cloud API & Payment Webhook Hashes (External Console Setup):
+   - WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_WABA_ID, WHATSAPP_ACCESS_TOKEN, WHATSAPP_VERIFY_TOKEN,
+     FLUTTERWAVE_WEBHOOK_HASH, and PAYSTACK_WEBHOOK_SECRET must be pasted into System -> API
+     keys & secrets, and webhook URLs registered in Meta, Flutterwave, and Paystack dashboards.
+3. Outbound Email Provider Key (RESEND_API_KEY / SENDGRID_API_KEY / SMTP):
+   - Required in System -> API keys & secrets / Render env for live delivery of 1-click email
+     verification links, OAuth invite emails, and approved document emails.
+4. Live End-to-End Human Smoke Run:
+   - Execute one live Flutterwave/Paystack test checkout, one approved document email delivery,
+     and one 1-click email verification signup test against production.
 ================================================================================
