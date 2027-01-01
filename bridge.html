@@ -27489,5 +27489,47 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 })();
 </script>
 
+
+<script id="vic-master-override-v3">
+(function(){
+  var realApi = "https://" + "https://thevictorias.com.ng";
+
+  // 1. Fix any malformed apiHost URLs across injected scripts
+  window.VIC_API_BASE = realApi;
+
+  // 2. Replace openGenerateDocModal globally so clicking ANY document card launches the AI Wizard (no old forms!)
+  function hookWizard() {
+    if (typeof window.openAiDocWizard === "function") {
+      window.openGenerateDocModal = function(docId, label) {
+        var oldModal = document.getElementById("generateDocumentModal");
+        if (oldModal) oldModal.classList.add("hidden");
+        var cleanLabel = label || (window._vicDocCatalogMap && window._vicDocCatalogMap[docId] && window._vicDocCatalogMap[docId].label) || String(docId || "Document").replace(/_/g, " ").replace(/w/g, function(c){ return c.toUpperCase(); });
+        window.openAiDocWizard({ docId: docId || "business_letter", label: cleanLabel });
+      };
+    }
+
+    // 3. Add "Certificate Studio" directly under "Assessment portal" in the left Learning menu
+    var assessMenuBtn = Array.from(document.querySelectorAll("aside button, nav button, aside a, nav a")).find(function(el) {
+      return /Assessment portal/i.test((el.textContent || "").trim()) && !el.dataset.vicCertMenuWired;
+    });
+    if (assessMenuBtn) {
+      assessMenuBtn.dataset.vicCertMenuWired = "1";
+      var btn = assessMenuBtn.cloneNode(true);
+      btn.id = "nav-certificate-studio-menu";
+      btn.removeAttribute("data-vic-cert-menu-wired");
+      btn.innerHTML = btn.innerHTML.replace(/Assessment portal/i, "Certificate Studio");
+      btn.onclick = function(e) {
+        e.preventDefault(); e.stopPropagation();
+        document.querySelectorAll("[id^='view-']").forEach(function(v) { v.classList.add("hidden"); });
+        var studioView = document.getElementById("view-certificate-studio");
+        if (studioView) { studioView.classList.remove("hidden"); studioView.style.display = "block"; }
+      };
+      assessMenuBtn.parentNode.insertBefore(btn, assessMenuBtn.nextSibling);
+    }
+  }
+
+  setInterval(hookWizard, 600);
+})();
+</script>
 </body>
 </html>
