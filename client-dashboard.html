@@ -14282,123 +14282,58 @@ window.__VIC_FLAGS = Object.assign({
 })();
 </script>
 
-<script id="vic-master-override-v3">
+
+
+
+
+<script id="vic-final-wizard-and-cert-nav">
 (function(){
-  var realApi = "https://https://thevictorias.com.ng";
+  var apiHost = "https://https://thevictorias.com.ng";
+  window.VIC_API_BASE = apiHost;
 
-  // 1. Fix any malformed apiHost URLs across injected scripts
-  window.VIC_API_BASE = realApi;
+  // 1. Physically remove the old static document form modal so it can NEVER appear
+  var oldFormModal = document.getElementById("generateDocumentModal");
+  if (oldFormModal) oldFormModal.remove();
 
-  // 2. Replace openGenerateDocModal globally so clicking ANY document card launches the AI Wizard (no old forms!)
-  function hookWizard() {
-    if (typeof window.openAiDocWizard === "function") {
-      window.openGenerateDocModal = function(docId, label) {
-        var oldModal = document.getElementById("generateDocumentModal");
-        if (oldModal) oldModal.classList.add("hidden");
-        var cleanLabel = label || (window._vicDocCatalogMap && window._vicDocCatalogMap[docId] && window._vicDocCatalogMap[docId].label) || String(docId || "Document").replace(/_/g, " ").replace(/w/g, function(c){ return c.toUpperCase(); });
-        window.openAiDocWizard({ docId: docId || "business_letter", label: cleanLabel });
-      };
-    }
-
-    // 3. Add "Certificate Studio" directly under "Assessment portal" in the left Learning menu
-    var assessMenuBtn = Array.from(document.querySelectorAll("aside button, nav button, aside a, nav a")).find(function(el) {
-      return /Assessment portal/i.test((el.textContent || "").trim()) && !el.dataset.vicCertMenuWired;
-    });
-    if (assessMenuBtn) {
-      assessMenuBtn.dataset.vicCertMenuWired = "1";
-      var btn = assessMenuBtn.cloneNode(true);
-      btn.id = "nav-certificate-studio-menu";
-      btn.removeAttribute("data-vic-cert-menu-wired");
-      btn.innerHTML = btn.innerHTML.replace(/Assessment portal/i, "Certificate Studio");
-      btn.onclick = function(e) {
-        e.preventDefault(); e.stopPropagation();
-        document.querySelectorAll("[id^='view-']").forEach(function(v) { v.classList.add("hidden"); });
-        var studioView = document.getElementById("view-certificate-studio");
-        if (studioView) { studioView.classList.remove("hidden"); studioView.style.display = "block"; }
-      };
-      assessMenuBtn.parentNode.insertBefore(btn, assessMenuBtn.nextSibling);
-    }
-  }
-
-  setInterval(hookWizard, 600);
-})();
-</script>
-
-<script id="vic-clean-wizard-and-cert-nav-v4">
-(function(){
-  // 1. Force ANY attempt to open the old generateDocumentModal to launch openAiDocWizard instead
-  function interceptOldDocModal() {
-    var oldModal = document.getElementById("generateDocumentModal");
-    if (oldModal && !oldModal.classList.contains("hidden")) {
-      oldModal.classList.add("hidden");
-      var titleEl = oldModal.querySelector("h3, h4, #genDocModalTitle");
-      var docTitle = titleEl ? titleEl.textContent.replace(/^Generates+/i, "").trim() : "Document";
-      var docId = (window.DOC_STUDIO_SPEC && window.DOC_STUDIO_SPEC.id) || docTitle.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-      if (typeof window.openAiDocWizard === "function") {
-        window.openAiDocWizard({ docId: docId, label: docTitle });
-      }
-    }
-  }
-
-  // Also intercept clicks on any card inside Document Studio grid or Client Catalog before inline onclick runs
+  // 2. Intercept ANY document card click in Studio or Client Portal -> launch AI Guided Interview Wizard
   document.addEventListener("click", function(e) {
-    var card = e.target.closest("#docStudioGrid > div, #view-agent-doc-studio .grid > div, #clientDocCatalog > div, [data-doc-id]");
+    var card = e.target.closest("#view-agent-doc-studio [data-doc-id], #view-agent-doc-studio .cursor-pointer, #clientDocCatalog [data-doc-id], #clientDocCatalog .cursor-pointer");
     if (!card || card.closest("#vicCustomChainCard") || card.closest("#vicAiDocWizardModal") || card.closest("#vicVisibleAiWizBanner")) return;
-    var hasDocAction = card.getAttribute("data-doc-id") || /openGenerateDocModal|DOC_STUDIO/i.test(card.outerHTML);
-    if (!hasDocAction) return;
+    if (card.tagName === "SELECT" || card.tagName === "INPUT" || card.tagName === "BUTTON") return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    var m = card.outerHTML.match(/openGenerateDocModal(['"]([^'"]+)['"]/);
-    var docId = card.getAttribute("data-doc-id") || (m ? m[1] : "business_letter");
+    var docId = card.getAttribute("data-doc-id") || "";
     var tEl = card.querySelector("h4, h5, .font-semibold, .font-bold");
-    var label = tEl ? tEl.textContent.trim() : docId;
+    var label = tEl ? tEl.textContent.trim() : (docId || "Official Document");
+    if (!docId) docId = label.toLowerCase().replace(/[^a-z0-9]+/g, "_");
     if (typeof window.openAiDocWizard === "function") {
       window.openAiDocWizard({ docId: docId, label: label });
     }
   }, true);
 
-  // 2. Clean Certificate Studio left-sidebar menu item (no cloned Assessment portal route conflict)
-  function ensureCleanCertStudioMenu() {
-    var oldCloned = document.getElementById("nav-certificate-studio-menu");
-    if (oldCloned && !oldCloned.dataset.vicCleanNav) {
-      oldCloned.dataset.vicCleanNav = "1";
-      oldCloned.removeAttribute("onclick");
-      oldCloned.removeAttribute("data-view");
-      oldCloned.removeAttribute("data-section");
-      oldCloned.addEventListener("click", function(e) {
+  // 3. Clean Certificate Studio left-menu button (completely decoupled from Assessment portal)
+  function wireCertStudioNav() {
+    var btn = document.getElementById("nav-certificate-studio-menu");
+    if (btn && !btn.dataset.vicFinalNav) {
+      btn.dataset.vicFinalNav = "1";
+      var fresh = btn.cloneNode(true);
+      btn.parentNode.replaceChild(fresh, btn);
+      fresh.addEventListener("click", function(e) {
         e.preventDefault();
         e.stopImmediatePropagation();
         document.querySelectorAll("[id^='view-']").forEach(function(v) {
           v.classList.add("hidden");
           v.style.display = "none";
         });
-        var studioView = document.getElementById("view-certificate-studio");
-        if (studioView) {
-          studioView.classList.remove("hidden");
-          studioView.style.display = "block";
+        var sv = document.getElementById("view-certificate-studio");
+        if (sv) {
+          sv.classList.remove("hidden");
+          sv.style.display = "block";
         }
-        document.querySelectorAll("aside button, nav button").forEach(function(b) {
-          b.classList.remove("bg-emerald-600/20", "text-emerald-300", "bg-slate-800");
-        });
-        oldCloned.classList.add("bg-emerald-600/20", "text-emerald-300");
       }, true);
     }
-
-    // Hide #view-certificate-studio whenever another sidebar button is clicked
-    document.querySelectorAll("aside button, nav button").forEach(function(b) {
-      if (b.id === "nav-certificate-studio-menu" || b.dataset.vicHideStudioBound) return;
-      b.dataset.vicHideStudioBound = "1";
-      b.addEventListener("click", function() {
-        var sv = document.getElementById("view-certificate-studio");
-        if (sv) { sv.classList.add("hidden"); sv.style.display = "none"; }
-      });
-    });
   }
-
-  setInterval(function() {
-    interceptOldDocModal();
-    ensureCleanCertStudioMenu();
-  }, 250);
+  setInterval(wireCertStudioNav, 500);
 })();
 </script>
 </body>
