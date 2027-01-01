@@ -27412,5 +27412,80 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 })();
 </script>
 
+
+<script id="vic-ai-learning-feedback-hook">
+(function(){
+  var apiHost = "https://" + "https://thevictorias.com.ng";
+  async function postLearn(action, payload) {
+    var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || "";
+    var url = (document.getElementById("webappUrl") || {}).value || apiHost;
+    return fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+      body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
+    }).then(function(r) { return r.json(); }).catch(function() { return null; });
+  }
+
+  // Capture admin approval / revision feedback whenever an approval action runs
+  var _origFetch = window.fetch;
+  window.fetch = async function(input, init) {
+    var res = await _origFetch.apply(this, arguments);
+    try {
+      var u = typeof input === "string" ? input : (input && input.url) || "";
+      if (u.includes("/v1/bridge") && init && typeof init.body === "string") {
+        var b = JSON.parse(init.body);
+        if (/approve|reject|revise/i.test(String(b.action || "")) && (b.approvalId || b.fileId)) {
+          postLearn("agent-record-doc-learning", {
+            approvalId: b.approvalId || "",
+            fileId: b.fileId || "",
+            docType: b.docType || "business_letter",
+            outcome: /reject|revise/i.test(b.action) ? "revised" : "approved",
+            feedback: b.notes || b.reason || b.feedback || "Approved by admin without changes"
+          });
+        }
+      }
+    } catch (_) {}
+    return res;
+  };
+
+  // Enrich openAiDocWizard with AI-learned questions & past approval insights
+  var origOpenWiz = window.openAiDocWizard;
+  if (typeof origOpenWiz === "function") {
+    window.openAiDocWizard = function(opts) {
+      origOpenWiz(opts);
+      var docId = (opts && opts.docId) || "business_letter";
+      postLearn("agent-get-learned-doc-questions", { docType: docId }).then(function(data) {
+        var modal = document.getElementById("vicAiDocWizardModal");
+        if (!modal || !data) return;
+        var body = modal.querySelector(".overflow-y-auto");
+        if (!body) return;
+        var badge = document.createElement("div");
+        badge.className = "p-2.5 rounded-xl bg-sky-950/50 border border-sky-800/60 text-[11px] text-sky-200 flex items-center justify-between";
+        badge.innerHTML = '<span><i class="fa-solid fa-brain mr-1.5 text-emerald-300"></i> <strong>AI Continuous Learning Active:</strong> Trained on <strong>' + (data.approvedCount || 0) + '</strong> admin-approved ' + docId + ' document(s).</span>' +
+          '<button type="button" id="vicTeachNewQBtn" class="px-2.5 py-1 rounded bg-sky-800 hover:bg-sky-700 text-white text-[10px] font-semibold">+ Teach AI a New Question</button>';
+        body.prepend(badge);
+
+        document.getElementById("vicTeachNewQBtn").onclick = async function() {
+          var q = prompt("Enter a new question the AI should always ask for " + docId + " (e.g. What is the institution RC / Accreditation Number?):");
+          if (!q || !q.trim()) return;
+          await postLearn("agent-record-doc-learning", { docType: docId, outcome: "approved", suggestedQuestion: q.trim(), feedback: "Admin added required question: " + q.trim() });
+          if (typeof showToast === "function") showToast("Learned! AI will ask this question on future " + docId + " drafts.", "success");
+        };
+
+        if (Array.isArray(data.extraQuestions) && data.extraQuestions.length) {
+          var qGrid = modal.querySelector("[data-custom-q]") && modal.querySelector("[data-custom-q]").closest(".grid");
+          if (qGrid) {
+            data.extraQuestions.forEach(function(eq) {
+              var div = document.createElement("div");
+              div.innerHTML = '<label class="text-[11px] text-emerald-300 block mb-1">' + eq.label + '</label><input data-custom-q="' + eq.key + '" type="text" placeholder="' + eq.placeholder + '" class="w-full bg-slate-900 border border-emerald-700/60 rounded-lg px-2.5 py-1.5 text-white" />';
+              qGrid.appendChild(div);
+            });
+          }
+        }
+      });
+    };
+  }
+})();
+</script>
 </body>
 </html>
