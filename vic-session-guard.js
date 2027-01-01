@@ -117,7 +117,7 @@
         clone.json().then(data => {
           const msg = String((data && (data.message || data.error)) || "");
           const code = String((data && data.errorCode) || "");
-          if ((code === "4101" || /session expired|please login again|please sign in again/i.test(msg)) && !isLoginScreenVisible() && hasLiveSession()) {
+          if (code === "4101" && !isLoginScreenVisible() && hasLiveSession() && !/compliance-directory|billing-catalog|career-services|list-document-catalog/i.test(String(args[1] && args[1].body || ""))) {
             window.vicTriggerSessionExpiryCountdown();
           }
         }).catch(() => {});
