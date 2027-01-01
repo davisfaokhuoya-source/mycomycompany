@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-<script src="./vic-session-guard.js?v=1"></script>
+<script src="./vic-session-guard.js?v=5"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5" />
     <title>The Victorias — Client Dashboard</title>
@@ -14340,6 +14340,41 @@ window.__VIC_FLAGS = Object.assign({
   }, 400);
 })();
 </script>
+<script id="vic-ui-controller-v5">
+(function(){
+  window.VIC_API_BASE = ["https:/", "app." + "thevictorias.com.ng"].join("/");
+  document.addEventListener("click", function(e) {
+    var el = e.target.closest("[onclick*='openGenerateDocModal'], [onclick*='openAiDocWizard'], #view-agent-doc-studio [data-doc-id], #clientDocCatalog [data-doc-id]");
+    if (!el || el.closest("#vicCustomChainCard") || el.closest("#vicAiDocWizardModal") || el.closest("#vicVisibleAiWizBanner")) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var oc = el.getAttribute("onclick") || "";
+    var m = oc.match(/['"]([a-z0-9_]{3,})['"]/i);
+    var docId = el.getAttribute("data-doc-id") || (m ? m[1] : "business_letter");
+    var tEl = el.querySelector("h4, h5, .font-semibold, .font-bold");
+    if (typeof window.openAiDocWizard === "function") window.openAiDocWizard({ docId: docId, label: tEl ? tEl.textContent.trim() : docId.replace(/_/g, " ") });
+  }, true);
+  setInterval(function() {
+    document.querySelectorAll("#nav-certificate-studio, #nav-certificate-studio-menu").forEach(function(dup) { dup.remove(); });
+    if (document.getElementById("nav-certificate-studio-item")) return;
+    var assessBtn = Array.from(document.querySelectorAll("aside button, nav button")).find(function(b) { return /Assessment portal/i.test((b.textContent || "").trim()); });
+    if (!assessBtn || !assessBtn.parentElement) return;
+    var wrap = assessBtn.parentElement.cloneNode(true);
+    var btn = wrap.querySelector("button") || wrap;
+    btn.id = "nav-certificate-studio-item";
+    btn.removeAttribute("onclick"); btn.removeAttribute("data-view"); btn.removeAttribute("data-section");
+    var sp = btn.querySelector("span"); if (sp) sp.textContent = "Certificate Studio";
+    var ic = btn.querySelector("i"); if (ic) ic.className = "fa-solid fa-award";
+    btn.addEventListener("click", function(e) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      document.querySelectorAll("[id^='view-']").forEach(function(v) { v.classList.add("hidden"); v.style.display = "none"; });
+      var sv = document.getElementById("view-certificate-studio");
+      if (sv) { sv.classList.remove("hidden"); sv.style.display = "block"; }
+    }, true);
+    assessBtn.parentElement.parentNode.insertBefore(wrap, assessBtn.parentElement.nextSibling);
+  }, 400);
+})();
+</script>
+
 </body>
 
 </html>
