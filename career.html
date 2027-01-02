@@ -6895,6 +6895,89 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountVerifyBar); else mountVerifyBar();
 })();
 </script>
+
+<script id="vic-unverified-login-popup">
+(function(){
+  var apiHost = "https://app.thevictorias.com.ng";
+  var portalName = /trainings/i.test(location.pathname) ? "academy" : (/career/i.test(location.pathname) ? "career" : "client");
+
+  window.openEmailVerifyPopup = function(prefillEmail, infoMsg) {
+    var old = document.getElementById("vicVerifyLoginModal");
+    if (old) old.remove();
+    var m = document.createElement("div");
+    m.id = "vicVerifyLoginModal";
+    m.className = "fixed inset-0 z-[99999] bg-black/80 flex items-center justify-center p-4 text-xs";
+    m.innerHTML =
+      '<div class="bg-slate-900 border border-amber-600/70 rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-2xl text-slate-100">' +
+        '<div class="flex items-center justify-between">' +
+          '<h3 class="text-sm font-bold text-amber-300"><i class="fa-solid fa-envelope-circle-check mr-1.5"></i> Email Verification Required</h3>' +
+          '<button type="button" id="vicVlmClose" class="text-slate-400 hover:text-white text-sm">✕</button>' +
+        '</div>' +
+        '<p class="text-slate-300">' + (infoMsg || "Your email address has not been verified yet. Click the verification link sent to your inbox or enter your verification code below to continue.") + '</p>' +
+        '<div class="space-y-2.5">' +
+          '<div><label class="text-[11px] text-slate-400 block mb-1">Email Address</label>' +
+          '<input id="vicVlmEmail" type="email" value="' + String(prefillEmail || "").replace(/"/g, "&quot;") + '" placeholder="you@example.com" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white" /></div>' +
+          '<div><label class="text-[11px] text-slate-400 block mb-1">Verification Code / Token</label>' +
+          '<input id="vicVlmCode" type="text" placeholder="Paste code or token from your email" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono" /></div>' +
+        '</div>' +
+        '<div id="vicVlmStatus" class="text-[11px] text-emerald-300"></div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
+          '<button type="button" id="vicVlmResend" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">Resend Verification Link</button>' +
+          '<button type="button" id="vicVlmVerify" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Verify &amp; Continue</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
+    document.getElementById("vicVlmClose").onclick = function() { m.remove(); };
+
+    document.getElementById("vicVlmVerify").onclick = function() {
+      var em = document.getElementById("vicVlmEmail").value.trim();
+      var tk = document.getElementById("vicVlmCode").value.trim();
+      if (!em || !tk) { document.getElementById("vicVlmStatus").textContent = "Please enter both your email and verification code."; return; }
+      window.location.href = apiHost + "/v1/verify-email?email=" + encodeURIComponent(em) + "&token=" + encodeURIComponent(tk) + "&portal=" + encodeURIComponent(portalName);
+    };
+
+    document.getElementById("vicVlmResend").onclick = async function() {
+      var em = document.getElementById("vicVlmEmail").value.trim();
+      if (!em) { document.getElementById("vicVlmStatus").textContent = "Enter your email address first."; return; }
+      var btn = this, st = document.getElementById("vicVlmStatus");
+      btn.disabled = true; btn.textContent = "Sending…";
+      try {
+        var r = await fetch(apiHost + "/v1/bridge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ domain: "agent", action: "auth-send-verification-link", email: em, portal: portalName })
+        }).then(function(x) { return x.json(); });
+        st.textContent = (r && r.message) || ("Verification link sent to " + em);
+      } finally { btn.disabled = false; btn.textContent = "Resend Verification Link"; }
+    };
+  };
+
+  var _origFetch = window.fetch;
+  window.fetch = async function(input, init) {
+    var res = await _origFetch.apply(this, arguments);
+    try {
+      var u = typeof input === "string" ? input : (input && input.url) || "";
+      if (u.includes("/v1/bridge") && init && typeof init.body === "string") {
+        var reqObj = JSON.parse(init.body);
+        var act = String(reqObj.action || "");
+        if (/login|signin/i.test(act)) {
+          var clone = res.clone();
+          clone.json().then(function(data) {
+            if (!data || data.success) return;
+            var msg = String(data.message || data.error || "");
+            var code = String(data.errorCode || data.code || "");
+            if (code === "4103" || code === "EMAIL_NOT_VERIFIED" || /not verified|verify your email|unverified|verification required/i.test(msg)) {
+              var emailUsed = reqObj.email || reqObj.contactEmail || "";
+              window.openEmailVerifyPopup(emailUsed, msg);
+            }
+          }).catch(function() {});
+        }
+      }
+    } catch (_) {}
+    return res;
+  };
+})();
+</script>
 </body>
 
 </html>
