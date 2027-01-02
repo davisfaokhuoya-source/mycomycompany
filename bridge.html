@@ -27170,7 +27170,9 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 </script>
 
 
-<script id="vic-mongo-schema-aware-wizard">
+
+
+<script id="vic-smart-ai-schema-interview">
 (function(){
   var apiHost = ["https:/", "app." + "thevictorias.com.ng"].join("/");
 
@@ -27197,155 +27199,192 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
     return r.json();
   }
 
-  var FALLBACK_SCHEMAS = {
-    invoice: { label: "Invoice", fields: [
-      { key: "invoiceNumber", label: "Invoice #", scope: "shared" },
-      { key: "recipientName", label: "Billed To (Name / Company)", required: true, scope: "recipient" },
-      { key: "recipientEmail", label: "Recipient Email", type: "email", scope: "recipient" },
-      { key: "recipientAddress", label: "Recipient Address", scope: "recipient" },
-      { key: "currency", label: "Currency (NGN / USD / GBP)", defaultVal: "NGN", scope: "shared" },
-      { key: "taxRate", label: "Tax / VAT Rate (%)", defaultVal: "7.5", scope: "shared" },
-      { key: "dueDate", label: "Due Date", type: "date", scope: "shared" }
-    ], table: { key: "lineItems", label: "Invoice Line Items", columns: [
-      { key: "description", label: "Item / Description" }, { key: "qty", label: "Qty" }, { key: "rate", label: "Unit Price" }, { key: "amount", label: "Line Total" }
-    ] } },
-    receipt: { label: "Official Receipt", fields: [
-      { key: "receiptNumber", label: "Receipt #", scope: "shared" },
-      { key: "recipientName", label: "Received From (Payer)", required: true, scope: "recipient" },
-      { key: "recipientEmail", label: "Payer Email", type: "email", scope: "recipient" },
-      { key: "amountPaid", label: "Amount Paid", required: true, scope: "recipient" },
-      { key: "paymentMethod", label: "Payment Method", required: true, scope: "shared" },
-      { key: "paymentDate", label: "Payment Date", type: "date", scope: "shared" },
-      { key: "purpose", label: "Item / Service Paid For", required: true, scope: "shared" }
-    ] }
-  };
-
-  function normalizeSchema(docId, label, mongoRow) {
-    var base = mongoRow || FALLBACK_SCHEMAS[docId] || { label: label || docId, fields: [
-      { key: "recipientName", label: "Recipient / Institution Name", required: true, scope: "recipient" },
-      { key: "recipientEmail", label: "Recipient Email", type: "email", scope: "recipient" },
-      { key: "recipientAddress", label: "Recipient Address", scope: "recipient" },
-      { key: "subject", label: "Subject / Reference", required: true, scope: "shared" },
-      { key: "purpose", label: "Core Message, Scope & Key Terms", type: "textarea", required: true, scope: "shared" }
-    ] };
-    var fields = (base.fields || []).map(function(f) {
-      var recScope = f.scope || (/recipient|clientName|counterparty|employeeName|payer/i.test(f.key) ? "recipient" : "shared");
-      return Object.assign({}, f, { scope: recScope });
-    });
-    if (!fields.some(function(f) { return f.scope === "recipient"; })) {
-      fields.unshift(
-        { key: "recipientName", label: "Recipient / Institution Name", required: true, scope: "recipient" },
-        { key: "recipientEmail", label: "Recipient Email", type: "email", scope: "recipient" },
-        { key: "recipientAddress", label: "Recipient Address", scope: "recipient" }
-      );
-    }
-    return { docId: docId, label: base.label || label || docId, fields: fields, table: base.table || null };
-  }
   window.openAiDocWizard = async function(opts) {
     opts = opts || {};
     var docId = opts.docId || "business_letter";
+    var cleanLabel = opts.label || String(docId).replace(/_/g, " ").replace(/\b\w/g, function(c){ return c.toUpperCase(); });
     var old = document.getElementById("vicAiDocWizardModal");
     if (old) old.remove();
 
-    var res = await bridgePost("agent-get-document-schema", { docId: docId }).catch(function() { return null; });
-    var schema = normalizeSchema(docId, opts.label, res && res.schema);
-    var sharedFields = schema.fields.filter(function(f) { return f.scope === "shared"; });
-    var recFields = schema.fields.filter(function(f) { return f.scope === "recipient"; });
+    var answers = { title: cleanLabel, documentDate: new Date().toISOString().slice(0, 10) };
+    var history = [];
+    var currentStep = { targetKey: "title", inputType: "text", aiQuestion: "Let's draft your " + cleanLabel + ". First, what exact title should appear at the top of this document?" };
+    var schemaObj = null;
+    var lineItems = [{}];
+    var recipients = [{ recipientName: "", institution: "", recipientAddress: "", recipientEmail: "", customTitle: "" }];
+    var sameTitle = "yes";
+    var phase = "interview"; // interview -> table (if schema.table) -> recipients
 
     var m = document.createElement("div");
     m.id = "vicAiDocWizardModal";
     m.className = "fixed inset-0 z-[9999] bg-black/80 flex items-center justify-center p-4 text-xs";
-    m.innerHTML =
-      '<div class="bg-slate-900 border border-emerald-700/60 rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">' +
-        '<div class="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">' +
-          '<div><span class="px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-700/60 text-emerald-300 text-[10px] font-semibold">Live MongoDB Schema · Self-Learning AI Wizard</span>' +
-          '<h3 class="text-base font-bold text-white mt-0.5">' + schema.label + '</h3></div>' +
-          '<button type="button" id="vicWizCloseX" class="text-slate-400 hover:text-white text-base">✕</button>' +
-        '</div>' +
-        '<div class="p-5 overflow-y-auto space-y-4">' +
-          '<div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 grid grid-cols-1 md:grid-cols-12 gap-3">' +
-            '<div class="md:col-span-5"><label class="text-[11px] text-emerald-300 font-semibold block mb-1">1. Document Title</label><input id="vicWizTitle" type="text" value="' + schema.label.replace(/"/g, "&quot;") + '" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" /></div>' +
-            '<div class="md:col-span-3"><label class="text-[11px] text-emerald-300 font-semibold block mb-1">2. Receivers Count</label><input id="vicWizCount" type="number" min="1" max="50" value="1" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono" /></div>' +
-            '<div class="md:col-span-4"><label class="text-[11px] text-emerald-300 font-semibold block mb-1">3. Title Mode</label><select id="vicWizSameTitle" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white"><option value="yes">Same Title for All</option><option value="no">Custom Title per Receiver</option></select></div>' +
-            '<div class="md:col-span-6"><label class="text-[11px] text-slate-300 block mb-1">4. Document Date</label><input id="vicWizDate" type="date" value="' + new Date().toISOString().slice(0, 10) + '" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white" /></div>' +
-            '<div class="md:col-span-6"><label class="text-[11px] text-slate-300 block mb-1">5. Signed By (Signatory Name &amp; Title)</label><input id="vicWizSignedBy" type="text" placeholder="e.g. Davis Faokhuoya, Managing Director" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white" /></div>' +
-          '</div>' +
-          (sharedFields.length ? '<div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5"><div class="text-[11px] font-bold text-sky-300">Document Details (' + sharedFields.length + ' Schema Fields)</div><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' + sharedFields.map(function(f) {
-            if (f.type === "textarea") return '<div class="md:col-span-2"><label class="text-[10px] text-slate-300 block mb-1">' + f.label + '</label><textarea data-shared-key="' + f.key + '" rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">' + (f.defaultVal || "") + '</textarea></div>';
-            return '<div><label class="text-[10px] text-slate-300 block mb-1">' + f.label + '</label><input data-shared-key="' + f.key + '" type="' + (f.type || "text") + '" value="' + (f.defaultVal || "") + '" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" /></div>';
-          }).join("") + '</div></div>' : '') +
-          (schema.table ? '<div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2"><div class="flex justify-between items-center"><span class="text-[11px] font-bold text-amber-300">' + (schema.table.label || "Line Items Table") + '</span><button type="button" id="vicAddTblRow" class="px-2.5 py-1 rounded bg-slate-800 text-emerald-300 text-[10px]">+ Add Line Item</button></div><div id="vicTblRows" class="space-y-1.5"></div></div>' : '') +
-          '<div class="space-y-2"><div class="text-[11px] font-bold text-emerald-300">Recipients (' + recFields.length + ' fields per recipient)</div><div id="vicWizRecWrap" class="space-y-2.5"></div></div>' +
-          '<div id="vicWizStatus" class="text-[11px] text-amber-300"></div>' +
-        '</div>' +
-        '<div class="px-5 py-3 bg-slate-950 border-t border-slate-800 flex justify-between items-center">' +
-          '<select id="vicWizFormat" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"><option value="docx">Word (.docx)</option><option value="pdf">PDF (.pdf)</option><option value="pptx">PowerPoint (.pptx)</option></select>' +
-          '<div class="flex gap-2"><button type="button" id="vicWizCancel" class="px-3.5 py-1.5 rounded-lg bg-slate-800 text-slate-300">Cancel</button><button type="button" id="vicWizSubmit" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Generate Document(s) → Pending Approvals</button></div>' +
-        '</div>' +
-      '</div>';
     document.body.appendChild(m);
-    document.getElementById("vicWizCloseX").onclick = document.getElementById("vicWizCancel").onclick = function() { m.remove(); };
-    if (schema.table) {
-      var cols = schema.table.columns || [{ key: "description", label: "Description" }, { key: "qty", label: "Qty" }, { key: "amount", label: "Amount" }];
-      function addRow() {
-        var row = document.createElement("div");
-        row.setAttribute("data-trow", "1");
-        row.className = "grid grid-cols-" + Math.min(4, cols.length) + " gap-1.5";
-        row.innerHTML = cols.map(function(c) { return '<input data-tcol="' + c.key + '" type="text" placeholder="' + c.label + '" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white" />'; }).join("");
-        document.getElementById("vicTblRows").appendChild(row);
-      }
-      addRow();
-      document.getElementById("vicAddTblRow").onclick = addRow;
-    }
+    function render() {
+      var chatHtml = history.map(function(h) {
+        return '<div class="space-y-1"><div class="text-[11px] text-sky-300"><strong>AI:</strong> ' + h.q + '</div><div class="text-[11px] text-emerald-300 pl-3 border-l-2 border-emerald-700">' + h.a + '</div></div>';
+      }).join("");
 
-    function drawRecs() {
-      var cnt = Math.max(1, Math.min(50, Number(document.getElementById("vicWizCount").value || 1)));
-      var same = document.getElementById("vicWizSameTitle").value === "yes";
-      var wrap = document.getElementById("vicWizRecWrap");
-      wrap.innerHTML = "";
-      for (var i = 0; i < cnt; i++) {
-        var card = document.createElement("div");
-        card.setAttribute("data-rcard", i);
-        card.className = "p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2";
-        card.innerHTML = '<div class="flex justify-between items-center"><strong class="text-emerald-300">Recipient #' + (i + 1) + '</strong>' + (same ? '' : '<input data-ctitle type="text" placeholder="Custom Title for #' + (i + 1) + '" class="w-60 bg-slate-900 border border-amber-700/60 rounded px-2 py-1 text-amber-200" />') + '</div>' +
-          '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">' + recFields.map(function(f) {
-            return '<div><label class="text-[10px] text-slate-400 block mb-0.5">' + f.label + '</label><input data-rkey="' + f.key + '" type="' + (f.type || "text") + '" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>';
-          }).join("") + '</div>';
-        wrap.appendChild(card);
+      var bodyHtml = "";
+      if (phase === "interview") {
+        var inp = currentStep.inputType === "textarea"
+          ? '<textarea id="vicAiAnsInp" rows="3" placeholder="Type your answer…" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">' + (answers[currentStep.targetKey] || "") + '</textarea>'
+          : '<input id="vicAiAnsInp" type="' + (currentStep.inputType === "date" ? "date" : "text") + '" value="' + String(answers[currentStep.targetKey] || "").replace(/"/g, "&quot;") + '" placeholder="Type your answer…" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white" />';
+        bodyHtml =
+          '<div class="p-4 rounded-xl bg-slate-950 border border-emerald-700/50 space-y-3">' +
+            '<div class="flex items-start gap-2.5"><span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 font-bold shrink-0">AI</span><p class="text-sm font-semibold text-white">' + currentStep.aiQuestion + '</p></div>' +
+            inp +
+            '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
+              '<button type="button" id="vicAddCustomFieldBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 text-[10px]">+ Add Custom Question to Schema</button>' +
+              '<button type="button" id="vicSkipToRecsBtn" class="text-[10px] text-slate-400 hover:text-white underline">Skip remaining questions → Recipients</button>' +
+            '</div>' +
+          '</div>';
+      } else if (phase === "table" && schemaObj && schemaObj.table) {
+        var cols = schemaObj.table.columns || [{ key: "description", label: "Description" }, { key: "qty", label: "Qty" }, { key: "amount", label: "Amount" }];
+        bodyHtml =
+          '<div class="p-4 rounded-xl bg-slate-950 border border-amber-700/50 space-y-3">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div><strong class="text-amber-300 text-sm">AI: Configure Your Table Columns &amp; Line Items</strong><p class="text-[11px] text-slate-400">Active columns: ' + cols.map(function(c){ return c.label; }).join(" | ") + '</p></div>' +
+              '<div class="flex gap-1.5"><button type="button" id="vicAddCustomColBtn" class="px-2.5 py-1 rounded bg-amber-900/70 text-amber-200 text-[10px] font-semibold">+ Add Custom Column</button><button type="button" id="vicAddLineItemBtn" class="px-2.5 py-1 rounded bg-emerald-800 text-white text-[10px] font-semibold">+ Add Row</button></div>' +
+            '</div>' +
+            '<div id="vicTableRowsWrap" class="space-y-2 max-h-56 overflow-y-auto">' +
+              lineItems.map(function(row, ri) {
+                return '<div data-tr="' + ri + '" class="grid grid-cols-1 md:grid-cols-' + Math.min(4, cols.length) + ' gap-1.5">' +
+                  cols.map(function(c) { return '<input data-ck="' + c.key + '" type="text" placeholder="' + c.label + '" value="' + String(row[c.key] || "").replace(/"/g, "&quot;") + '" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white" />'; }).join("") +
+                '</div>';
+              }).join("") +
+            '</div>' +
+          '</div>';
+      } else {
+        bodyHtml =
+          '<div class="p-4 rounded-xl bg-slate-950 border border-emerald-700/50 space-y-3">' +
+            '<div class="text-sm font-semibold text-white"><span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 font-bold mr-2">AI</span>How many persons or institutions are receiving this document?</div>' +
+            '<div class="flex flex-wrap items-center gap-3">' +
+              '<div><label class="text-[10px] text-slate-400 block mb-1">Recipients Count</label><input id="vicRecCntInp" type="number" min="1" max="50" value="' + recipients.length + '" class="w-24 bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-white font-mono" /></div>' +
+              '<div><label class="text-[10px] text-slate-400 block mb-1">Title Mode</label><select id="vicRecTitleMode" class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-white"><option value="yes"' + (sameTitle === "yes" ? " selected" : "") + '>Same Title for All</option><option value="no"' + (sameTitle === "no" ? " selected" : "") + '>Custom Title Each</option></select></div>' +
+              '<div><label class="text-[10px] text-slate-400 block mb-1">Format</label><select id="vicDocFmtSel" class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-white"><option value="docx">Word (.docx)</option><option value="pdf">PDF (.pdf)</option><option value="pptx">PowerPoint (.pptx)</option></select></div>' +
+            '</div>' +
+            '<div id="vicRecListWrap" class="space-y-2 max-h-56 overflow-y-auto">' +
+              recipients.map(function(r, ri) {
+                return '<div data-rc="' + ri + '" class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-2">' +
+                  '<div class="md:col-span-2 flex justify-between items-center"><strong class="text-emerald-300">Recipient #' + (ri + 1) + '</strong>' + (sameTitle === "no" ? '<input data-rk="customTitle" type="text" placeholder="Custom Title for #' + (ri + 1) + '" value="' + (r.customTitle || "") + '" class="w-56 bg-slate-950 border border-amber-700/60 rounded px-2 py-1 text-amber-200" />' : '') + '</div>' +
+                  '<input data-rk="recipientName" type="text" placeholder="Person / Attention Name *" value="' + (r.recipientName || "") + '" class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-white" />' +
+                  '<input data-rk="institution" type="text" placeholder="Institution / Organization" value="' + (r.institution || "") + '" class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-white" />' +
+                  '<input data-rk="recipientAddress" type="text" placeholder="Full Physical / Mailing Address" value="' + (r.recipientAddress || "") + '" class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-white" />' +
+                  '<input data-rk="recipientEmail" type="email" placeholder="Recipient Email" value="' + (r.recipientEmail || "") + '" class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-white" />' +
+                '</div>';
+              }).join("") +
+            '</div>' +
+          '</div>';
       }
-    }
-    document.getElementById("vicWizCount").oninput = drawRecs;
-    document.getElementById("vicWizSameTitle").onchange = drawRecs;
-    drawRecs();
 
-    document.getElementById("vicWizSubmit").onclick = async function() {
-      var shared = { documentDate: document.getElementById("vicWizDate").value, signedBy: document.getElementById("vicWizSignedBy").value.trim() };
-      document.querySelectorAll("[data-shared-key]").forEach(function(el) { shared[el.getAttribute("data-shared-key")] = el.value.trim(); });
-      if (schema.table) {
-        shared[schema.table.key || "lineItems"] = Array.from(document.querySelectorAll("[data-trow]")).map(function(tr) {
-          var obj = {}; tr.querySelectorAll("[data-tcol]").forEach(function(c) { obj[c.getAttribute("data-tcol")] = c.value.trim(); }); return obj;
-        });
+      m.innerHTML =
+        '<div class="bg-slate-900 border border-emerald-700/60 rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">' +
+          '<div class="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">' +
+            '<div><span class="px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-700/60 text-emerald-300 text-[10px] font-semibold">AI Schema-Guided Interview · Self-Evolving MongoDB Schema</span>' +
+            '<h3 class="text-sm font-bold text-white mt-0.5">' + cleanLabel + '</h3></div>' +
+            '<button type="button" id="vicWizCloseX" class="text-slate-400 hover:text-white text-base">✕</button>' +
+          '</div>' +
+          '<div class="p-5 overflow-y-auto space-y-3">' +
+            (chatHtml ? '<div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2 max-h-40 overflow-y-auto">' + chatHtml + '</div>' : '') +
+            bodyHtml +
+            '<div id="vicWizStatus" class="text-[11px] text-amber-300"></div>' +
+          '</div>' +
+          '<div class="px-5 py-3 bg-slate-950 border-t border-slate-800 flex justify-between">' +
+            '<button type="button" id="vicWizCancelBtn" class="px-3.5 py-1.5 rounded-lg bg-slate-800 text-slate-300">Cancel</button>' +
+            '<button type="button" id="vicWizNextBtn" class="px-5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">' + (phase === "recipients" ? "Generate Tailored Document(s) → Pending Approvals" : "Continue →") + '</button>' +
+          '</div>' +
+        '</div>';
+
+      document.getElementById("vicWizCloseX").onclick = document.getElementById("vicWizCancelBtn").onclick = function() { m.remove(); };
+      if (phase === "interview") {
+        var inpEl = document.getElementById("vicAiAnsInp");
+        if (inpEl) { inpEl.focus(); inpEl.onkeydown = function(ev) { if (ev.key === "Enter" && currentStep.inputType !== "textarea") { ev.preventDefault(); document.getElementById("vicWizNextBtn").click(); } }; }
+        document.getElementById("vicSkipToRecsBtn").onclick = function() { phase = (schemaObj && schemaObj.table) ? "table" : "recipients"; render(); };
+        document.getElementById("vicAddCustomFieldBtn").onclick = async function() {
+          var nf = prompt("Enter a new custom field/question to add permanently to this document's MongoDB schema:");
+          if (!nf || !nf.trim()) return;
+          var r = await bridgePost("agent-ai-doc-interview-step", { docId: docId, label: cleanLabel, answers: answers, newCustomField: nf.trim() });
+          if (r && r.schema) schemaObj = r.schema;
+          if (r && r.aiQuestion) currentStep = { targetKey: r.targetKey, inputType: r.inputType, aiQuestion: r.aiQuestion };
+          render();
+        };
+      } else if (phase === "table") {
+        function syncTableInputs() {
+          document.querySelectorAll("#vicTableRowsWrap [data-tr]").forEach(function(tr) {
+            var ri = Number(tr.getAttribute("data-tr"));
+            tr.querySelectorAll("[data-ck]").forEach(function(c) { lineItems[ri][c.getAttribute("data-ck")] = c.value; });
+          });
+        }
+        document.getElementById("vicAddLineItemBtn").onclick = function() { syncTableInputs(); lineItems.push({}); render(); };
+        document.getElementById("vicAddCustomColBtn").onclick = async function() {
+          syncTableInputs();
+          var nc = prompt("Enter custom column heading (e.g. SKU, Tax %, Discount, Batch No):");
+          if (!nc || !nc.trim()) return;
+          var r = await bridgePost("agent-ai-doc-interview-step", { docId: docId, label: cleanLabel, answers: answers, newCustomColumn: nc.trim() });
+          if (r && r.schema) schemaObj = r.schema;
+          render();
+        };
+      } else {
+        function syncRecInputs() {
+          document.querySelectorAll("#vicRecListWrap [data-rc]").forEach(function(rc) {
+            var ri = Number(rc.getAttribute("data-rc"));
+            rc.querySelectorAll("[data-rk]").forEach(function(inp) { recipients[ri][inp.getAttribute("data-rk")] = inp.value; });
+          });
+        }
+        document.getElementById("vicRecCntInp").oninput = function() {
+          syncRecInputs();
+          var cnt = Math.max(1, Math.min(50, Number(this.value || 1)));
+          while (recipients.length < cnt) recipients.push({ recipientName: "", institution: "", recipientAddress: "", recipientEmail: "", customTitle: "" });
+          recipients = recipients.slice(0, cnt); render();
+        };
+        document.getElementById("vicRecTitleMode").onchange = function() { syncRecInputs(); sameTitle = this.value; render(); };
       }
-      var recs = Array.from(document.querySelectorAll("[data-rcard]")).map(function(c, idx) {
-        var r = { customTitle: (c.querySelector("[data-ctitle]") || {}).value || "" };
-        c.querySelectorAll("[data-rkey]").forEach(function(inp) { r[inp.getAttribute("data-rkey")] = inp.value.trim(); });
-        r.name = r.recipientName || r.clientName || ("Recipient " + (idx + 1));
-        return r;
-      }).filter(function(x) { return x.name; });
-      if (!recs.length) return;
-      var btn = this, st = document.getElementById("vicWizStatus");
-      btn.disabled = true; btn.textContent = "Generating…";
-      try {
-        var cid = (document.getElementById("docStudioClientId") || {}).value || window.SELECTED_CLIENT_ID || localStorage.getItem("clientId") || "MASTER";
-        var out = await bridgePost("agent-generate-batch-documents", {
-          clientId: cid, docId: docId, baseTitle: document.getElementById("vicWizTitle").value.trim() || schema.label,
-          format: document.getElementById("vicWizFormat").value || "docx", sharedInputs: shared, recipients: recs
+
+      document.getElementById("vicWizNextBtn").onclick = async function() {
+        var btn = this;
+        if (phase === "interview") {
+          var val = ((document.getElementById("vicAiAnsInp") || {}).value || "").trim();
+          if (val) { answers[currentStep.targetKey] = val; history.push({ q: currentStep.aiQuestion, a: val }); }
+          btn.disabled = true; btn.textContent = "AI Thinking…";
+          try {
+            var stepRes = await bridgePost("agent-ai-doc-interview-step", { docId: docId, label: cleanLabel, answers: answers });
+            if (stepRes && stepRes.schema) schemaObj = stepRes.schema;
+            if (!stepRes || stepRes.done) phase = (schemaObj && schemaObj.table) ? "table" : "recipients";
+            else currentStep = { targetKey: stepRes.targetKey, inputType: stepRes.inputType, aiQuestion: stepRes.aiQuestion };
+          } finally { btn.disabled = false; }
+          render(); return;
+        }
+        if (phase === "table") {
+          document.querySelectorAll("#vicTableRowsWrap [data-tr]").forEach(function(tr) {
+            var ri = Number(tr.getAttribute("data-tr"));
+            tr.querySelectorAll("[data-ck]").forEach(function(c) { lineItems[ri][c.getAttribute("data-ck")] = c.value.trim(); });
+          });
+          answers[(schemaObj && schemaObj.table && schemaObj.table.key) || "lineItems"] = lineItems;
+          phase = "recipients"; render(); return;
+        }
+        document.querySelectorAll("#vicRecListWrap [data-rc]").forEach(function(rc) {
+          var ri = Number(rc.getAttribute("data-rc"));
+          rc.querySelectorAll("[data-rk]").forEach(function(inp) { recipients[ri][inp.getAttribute("data-rk")] = inp.value.trim(); });
         });
-        st.textContent = (out && out.message) || "Generated!";
-        if (typeof showToast === "function") showToast(st.textContent, out && out.success ? "success" : "error");
-        if (out && out.success) setTimeout(function() { m.remove(); }, 1100);
-      } finally { btn.disabled = false; btn.textContent = "Generate Document(s) → Pending Approvals"; }
-    };
+        var validRecs = recipients.filter(function(r) { return r.recipientName || r.institution; }).map(function(r, i) {
+          return Object.assign({}, r, { name: r.recipientName || r.institution || ("Recipient " + (i + 1)) });
+        });
+        if (!validRecs.length) { document.getElementById("vicWizStatus").textContent = "Please enter at least 1 recipient name or institution."; return; }
+        btn.disabled = true; btn.textContent = "Generating…";
+        try {
+          var cid = (document.getElementById("docStudioClientId") || {}).value || window.SELECTED_CLIENT_ID || localStorage.getItem("clientId") || "MASTER";
+          var out = await bridgePost("agent-generate-batch-documents", {
+            clientId: cid, docId: docId, baseTitle: answers.title || cleanLabel,
+            format: document.getElementById("vicDocFmtSel").value || "docx",
+            sharedInputs: answers, recipients: validRecs
+          });
+          document.getElementById("vicWizStatus").textContent = (out && out.message) || "Generated and sent to Pending Approvals!";
+          if (typeof showToast === "function") showToast(document.getElementById("vicWizStatus").textContent, out && out.success ? "success" : "error");
+          if (out && out.success) setTimeout(function() { m.remove(); }, 1100);
+        } finally { btn.disabled = false; btn.textContent = "Generate Tailored Document(s) → Pending Approvals"; }
+      };
+    }
+    render();
   };
   window.openConversationalDocAssistant = function(docId, label) { window.openAiDocWizard({ docId: docId, label: label }); };
 })();
