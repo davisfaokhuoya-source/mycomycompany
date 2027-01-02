@@ -3,6 +3,22 @@
 
 <head>
 <script src="./vic-session-guard.js?v=5"></script>
+<script id="vic-fetch-core">
+/* The one place fetch is wrapped. Register steps with vicOnFetch(before, after). */
+(function () {
+  var before = [], after = [], nativeFetch = window.fetch;
+  window.vicOnFetch = function (b, a) { if (b) before.push(b); if (a) after.push(a); };
+  window.fetch = async function (input, init) {
+    before.forEach(function (step) { try { step(input, init); } catch (e) { console.warn("fetch step failed", e); } });
+    var res = await nativeFetch.apply(this || window, arguments);
+    for (var i = 0; i < after.length; i++) {
+      try { res = (await after[i](res, input, init)) || res; } catch (e) { console.warn("fetch step failed", e); }
+    }
+    return res;
+  };
+})();
+</script>
+
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>THE VICTORIAS LTD — Master Engine v2026</title>
@@ -912,7 +928,7 @@
                             class="fa-solid fa-chevron-right nav-caret"></i></button>
                     <div class="nav-group-panel" id="nav-panel-learning"><button type="button" class="nav-sub-btn"
                             data-hub="assessment" onclick="adminGo('assessment')"><i
-                                class="fa-solid fa-clipboard-question"></i><span>Assessment portal</span></button></div>
+                                class="fa-solid fa-clipboard-question"></i><span>Assessment portal</span></button><button type="button" class="nav-sub-btn" data-hub="assessment" data-target-view="certificate-studio" onclick="adminGo('assessment','certificate-studio')"><i class="fa-solid fa-award"></i><span>Certificate Studio</span></button></div>
                 </div>
                 <div class="nav-group"><button type="button" class="nav-group-btn" data-nav-group="billing"
                         onclick="toggleAdminNavGroup('billing')"><i class="fa-solid fa-tags nav-ico"></i><span>Finance</span><i class="fa-solid fa-chevron-right nav-caret"></i></button>
@@ -2235,6 +2251,7 @@
                         Registry</button>
                     <button class="assessment-subview-link" data-target-view="assessment-certificates">Certificates
                         Registrar</button>
+                    <button class="assessment-subview-link" data-target-view="certificate-studio">Certificate Studio</button>
                     <button class="assessment-subview-link" data-target-view="assessment-courses">Courses
                         Configuration</button>
                     <button class="assessment-subview-link" data-target-view="assessment-questions">Questions Bank
@@ -5645,55 +5662,76 @@
             </div>
 
             <div id="view-outbound-email" class="hidden flex-col flex-1 overflow-y-auto p-4 gap-3">
-                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3 mb-2">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h2 class="text-lg font-semibold text-white">Team &amp; Role-Scoped Email Desk</h2>
-                            <p class="text-xs text-slate-400">Your auto-assigned mailbox: <strong id="vicMyAssignedEmail" class="text-amber-400 font-mono">Loading...</strong> <span id="vicEmailScopeBadge" class="ml-2 px-2 py-0.5 rounded bg-slate-800 text-[11px] text-slate-300"></span></p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <select id="vicEmailBoxSel" onchange="vicLoadAdminEmails()" class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white">
-                                <option value="inbound">Inbound Inbox (Newest First)</option>
-                                <option value="outbound">Outbound Sent (Newest First)</option>
-                                <option value="trash">Trash (Deleted — 30-Day Retention)</option>
-                            </select>
-                            <select id="vicEmailPurposeSel" onchange="vicLoadAdminEmails()" class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white">
-                                <option value="all">All Purposes</option>
-                                <option value="support">Support (All Admins)</option><option value="management">Management (All Admins)</option><option value="executive">Executive / CEO (Super Only)</option>
-                                <option value="partners">Partners &amp; Career</option>
-                                <option value="client_crm">Client &amp; CRM</option>
-                                <option value="ops">Ops &amp; Compliance</option>
-                                <option value="finance">Finance &amp; Billing</option>
-                                <option value="general">General</option>
-                            </select>
-                            <button type="button" onclick="vicLoadAdminEmails()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs px-3 py-1.5 rounded"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-                        <div class="lg:col-span-7 bg-slate-950 border border-slate-800 rounded-lg p-3 max-h-80 overflow-y-auto space-y-2" id="vicEmailDeskBox">
-                            <div class="text-xs text-slate-500">Click Refresh to load your inbox &amp; sent messages...</div>
-                        </div>
-                        <div class="lg:col-span-5 bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
-                            <div class="text-xs font-semibold text-amber-400 uppercase tracking-wider">Compose &amp; Send Email</div>
-                            <select id="vicComposeFrom" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white font-mono"></select>
-                            <div class="grid grid-cols-2 gap-2">
-                                <input id="vicComposeTo" type="email" placeholder="Recipient email..." class="bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white" />
-                                <select id="vicComposePurpose" class="bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white">
-                                    <option value="support">Purpose: Support</option>
-                                    <option value="partners">Purpose: Partners</option>
-                                    <option value="client_crm">Purpose: Client / CRM</option>
-                                    <option value="ops">Purpose: Ops</option>
-                                    <option value="finance">Purpose: Finance</option>
-                                    <option value="general">Purpose: General</option>
-                                </select>
-                            </div>
-                            <input id="vicComposeSubject" type="text" placeholder="Subject..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white" />
-                            <textarea id="vicComposeBody" rows="3" placeholder="Type your message to send directly..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white"></textarea>
-                            <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400"><label class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-amber-500 text-slate-300"><i class="fa-solid fa-paperclip text-amber-400"></i><span>Attach Files</span><input id="vicComposeFiles" type="file" multiple class="hidden" onchange="document.getElementById('vicComposeFileCount').textContent = this.files.length ? (this.files.length + ' file(s) selected') : 'No files attached'" /></label><span id="vicComposeFileCount">No files attached</span></div>
-                            <button type="button" onclick="vicSendAdminDirectEmail()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-1.5 rounded text-xs"><i class="fa-solid fa-paper-plane mr-1"></i>Send Email</button>
-                        </div>
-                    </div>
-                    <div id="vicSuperMailRoutingPanel" class="hidden border-t border-slate-800 pt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
+<style>
+#vicMail{background:#f6f8fc;color:#1f1f1f;border-radius:16px;font-family:"Google Sans",Roboto,Arial,sans-serif;font-size:14px;display:flex;flex-direction:column;height:min(640px,80vh);flex-shrink:0;overflow:hidden}
+#vicMail button{cursor:pointer;border:0;background:transparent}
+#vicMail .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px}
+#vicMail #vicMailSearch{flex:1;min-width:160px;background:#eaf1fb;border-radius:24px;padding:10px 18px;color:#1f1f1f;border:0}
+#vicMail select{background:#fff;color:#1f1f1f;border:1px solid #dadce0;border-radius:8px;padding:6px 8px}
+#vicMail .who{width:100%;font-size:12px;color:#5f6368}
+#vicMail .main{display:flex;flex:1;min-height:0}
+#vicMail nav{width:180px;flex-shrink:0;padding:0 10px}
+#vicMail .compose-btn{background:#c2e7ff;border-radius:16px;padding:16px 22px;font-weight:500;margin-bottom:12px}
+#vicMail .folder{display:flex;gap:14px;align-items:center;width:100%;padding:6px 16px;border-radius:0 16px 16px 0;text-align:left}
+#vicMail .folder:hover{background:#e8eaed}
+#vicMail .folder.on{background:#d3e3fd;font-weight:700}
+#vicMail .pane{flex:1;min-width:0;background:#fff;border-radius:16px 16px 0 0;overflow-y:auto;margin-right:10px}
+#vicMail .row{display:grid;grid-template-columns:minmax(90px,190px) 1fr auto;gap:12px;width:100%;text-align:left;padding:10px 16px;border-bottom:1px solid #eceff1;white-space:nowrap}
+#vicMail .row:hover{box-shadow:0 1px 4px rgba(60,64,67,.35);position:relative}
+#vicMail .row span{overflow:hidden;text-overflow:ellipsis}
+#vicMail .muted{color:#5f6368}
+#vicMail .note{padding:32px;text-align:center;color:#5f6368}
+#vicMail .read{padding:12px 24px 32px}
+#vicMail .bar{display:flex;gap:8px;margin-bottom:16px}
+#vicMail .pill{border:1px solid #747775;border-radius:18px;padding:6px 18px}
+#vicMail .read h3{font-size:22px;margin-bottom:16px;overflow-wrap:anywhere}
+#vicMail .body{white-space:pre-wrap;overflow-wrap:anywhere;margin:20px 0;line-height:1.55}
+#vicMail .att{display:inline-block;border:1px solid #dadce0;border-radius:8px;padding:8px 12px;margin:0 8px 8px 0}
+#vicMailCompose{position:fixed;right:24px;bottom:0;width:min(520px,calc(100vw - 32px));max-height:85vh;overflow-y:auto;background:#fff;border-radius:12px 12px 0 0;box-shadow:0 8px 28px rgba(0,0,0,.45);z-index:9000;display:none}
+#vicMailCompose.open{display:block}
+#vicMailCompose .hd{display:flex;justify-content:space-between;background:#f2f6fc;padding:10px 16px;font-weight:600}
+#vicMailCompose .f{display:block;width:100%;border:0;border-bottom:1px solid #eceff1;border-radius:0;padding:9px 16px;background:#fff;color:#1f1f1f;outline:0}
+#vicMailCompose .foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 16px;font-size:12px}
+#vicMailCompose .send{background:#0b57d0;color:#fff;border-radius:18px;padding:8px 26px;font-weight:600}
+@media (max-width:700px){#vicMail nav{width:64px;padding:0 4px}#vicMail nav .t{display:none}#vicMail .compose-btn{padding:14px 18px}#vicMail .folder{padding:8px 18px}#vicMail .row{grid-template-columns:1fr auto;white-space:nowrap}#vicMail .row .sn{grid-column:1/-1;grid-row:2}}
+</style>
+<div id="vicMail">
+  <div class="top">
+    <input id="vicMailSearch" type="search" placeholder="Search mail" aria-label="Search mail" oninput="vicMailRenderList()">
+    <select id="vicEmailPurposeSel" aria-label="Purpose" onchange="vicMailSwitch()">
+      <option value="all">All purposes</option><option value="support">Support</option><option value="management">Management</option><option value="executive">Executive / CEO</option><option value="partners">Partners &amp; Career</option><option value="client_crm">Client &amp; CRM</option><option value="ops">Ops &amp; Compliance</option><option value="finance">Finance &amp; Billing</option><option value="general">General</option>
+    </select>
+    <button type="button" id="vicMailRefresh" title="Refresh" aria-label="Refresh"><i class="fa-solid fa-rotate"></i></button>
+    <div class="who"><strong id="vicMyAssignedEmail">Loading...</strong> <span id="vicEmailScopeBadge"></span></div>
+  </div>
+  <select id="vicEmailBoxSel" hidden><option value="inbound">Inbox</option><option value="outbound">Sent</option><option value="trash">Trash</option></select>
+  <div class="main">
+    <nav>
+      <button type="button" class="compose-btn" aria-label="Compose" onclick="vicMailCompose(true)"><i class="fa-solid fa-pen"></i> <span class="t">Compose</span></button>
+      <button type="button" class="folder on" data-box="inbound" aria-label="Inbox" onclick="vicMailSwitch('inbound')"><i class="fa-solid fa-inbox"></i><span class="t">Inbox</span></button>
+      <button type="button" class="folder" data-box="outbound" aria-label="Sent" onclick="vicMailSwitch('outbound')"><i class="fa-solid fa-paper-plane"></i><span class="t">Sent</span></button>
+      <button type="button" class="folder" data-box="trash" aria-label="Trash" onclick="vicMailSwitch('trash')"><i class="fa-solid fa-trash"></i><span class="t">Trash</span></button>
+    </nav>
+    <div class="pane"><div id="vicEmailDeskBox"><div class="note">Loading mail...</div></div><div id="vicMailReader" class="read" hidden></div></div>
+  </div>
+</div>
+<div id="vicMailCompose" role="dialog" aria-label="New message">
+  <div class="hd"><span>New message</span><button type="button" aria-label="Close" onclick="vicMailCompose(false)">✕</button></div>
+  <select id="vicComposeFrom" class="f" aria-label="From"></select>
+  <input id="vicComposeTo" type="email" class="f" placeholder="To">
+  <select id="vicComposePurpose" class="f" aria-label="Purpose"><option value="support">Purpose: Support</option><option value="partners">Purpose: Partners</option><option value="client_crm">Purpose: Client / CRM</option><option value="ops">Purpose: Ops</option><option value="finance">Purpose: Finance</option><option value="general">Purpose: General</option></select>
+  <input id="vicComposeSubject" class="f" placeholder="Subject">
+  <textarea id="vicComposeBody" rows="10" class="f" aria-label="Message"></textarea>
+  <div class="foot">
+    <button type="button" class="send" onclick="vicSendAdminDirectEmail()">Send</button>
+    <label style="cursor:pointer"><i class="fa-solid fa-paperclip"></i> Attach<input id="vicComposeFiles" type="file" multiple hidden onchange="document.getElementById('vicComposeFileCount').textContent = this.files.length ? (this.files.length + ' file(s) selected') : 'No files attached'"></label>
+    <span id="vicComposeFileCount">No files attached</span>
+  </div>
+</div>
+<details class="bg-slate-900 border border-slate-800 rounded-xl p-3 shrink-0">
+<summary class="cursor-pointer text-sm font-semibold text-white">Mail settings (routing rules and sender identities)</summary>
+<div class="space-y-3 mt-3">
+<div id="vicSuperMailRoutingPanel" class="hidden border-t border-slate-800 pt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
                         <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
                             <div class="text-xs font-semibold text-amber-400 uppercase">Super Admin: Add Inbound Mailbox Rule</div>
                             <div class="grid grid-cols-3 gap-2">
@@ -5714,8 +5752,7 @@
                             <div id="vicStaffDeptList" class="text-[11px] text-slate-400 space-y-1"></div>
                         </div>
                     </div>
-                </div>
-                <h2 class="text-lg font-semibold text-white">Outbound email identities</h2>
+<h2 class="text-lg font-semibold text-white">Outbound email identities</h2>
                 <p class="text-xs text-slate-400">Set which address is used for campaigns, noreply, support, billing,
                     etc.</p>
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -5746,7 +5783,7 @@
                     <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-auto">
                         <button type="button" onclick="vicLoadOutbound()"
                             class="vic-local-refresh text-xs text-sky-400 mb-2">Refresh</button>
-                        <tbody id="obTableWrap">
+                        <div id="obTableWrap">
                             <table class="w-full text-xs">
                                 <thead>
                                     <tr class="text-slate-500 text-left">
@@ -5757,10 +5794,14 @@
                                 </thead>
                                 <tbody id="obTable"></tbody>
                             </table>
-                        </tbody>
+                        </div>
                     </div>
                 </div>
-            </div>
+            
+</div>
+</details>
+</div>
+
 
             <div id="view-ai-workforce" class="hidden flex-col flex-1 overflow-y-auto p-4 gap-3">
                 <div class="flex flex-wrap items-center gap-2 justify-between">
@@ -6093,16 +6134,7 @@
                     // Hook adminGo to load data
                     var _ago = window.adminGo;
                     if (typeof _ago === "function") {
-                        window.adminGo = function (hub, view) {
-                            var r = _ago(hub, view);
-                            setTimeout(function () {
-                                if (view === "staff-access") vicLoadStaff();
-                                if (view === "outbound-email") vicLoadOutbound();
-                                if (view === "ai-workforce") vicLoadAiWorkforce();
-                                if (view === "payg-pricing") vicLoadPayg();
-                            }, 50);
-                            return r;
-                        };
+                        /* adminGo: unused older copy removed */
                     }
                 })();
                 (function () {
@@ -6113,22 +6145,12 @@
                     var orig = window.executeMultiFactorLogin;
                     if (typeof orig === "function" && !window.__mfaLoginPatched) {
                         window.__mfaLoginPatched = true;
-                        window.executeMultiFactorLogin = async function (event) {
-                            if (event && event.preventDefault) event.preventDefault();
-                            try {
-                                var r = await orig(event);
-                                return r;
-                            } catch (e) {
-                                throw e;
-                            }
-                        };
+                        /* executeMultiFactorLogin: unused older copy removed */
                     }
                     // After each login attempt the original function alerts; we also scan response by wrapping fetch once for auth
                     if (!window.__mfaFetchPatch) {
                         window.__mfaFetchPatch = true;
-                        var realFetch = window.fetch.bind(window);
-                        window.fetch = async function (url, opts) {
-                            var res = await realFetch(url, opts);
+                                                window.vicOnFetch(null, async function (res, url, opts) {
                             try {
                                 var clone = res.clone();
                                 var ct = (res.headers && res.headers.get && res.headers.get("content-type")) || "";
@@ -6145,7 +6167,7 @@
                                 }
                             } catch (_) { }
                             return res;
-                        };
+                        });
                     }
                 })();
                 (function () {
@@ -8148,7 +8170,8 @@
          view-publish-settings). -->
 
     <script>
-        let WEBAPP_URL = (function () { try { return localStorage.getItem('VIC_WEBAPP_URL') || 'https://thevictorias.com.ng'; } catch (_) { return 'https://app.thevictorias.com.ng'; } })();
+        try { if (/^https:\/\/(www\.)?thevictorias\.com\.ng\/?$/i.test(localStorage.getItem('VIC_WEBAPP_URL') || "")) localStorage.setItem('VIC_WEBAPP_URL', "https://app.thevictorias.com.ng"); } catch (_) { }
+        let WEBAPP_URL = (function () { try { return localStorage.getItem('VIC_WEBAPP_URL') || 'https://app.thevictorias.com.ng'; } catch (_) { return 'https://app.thevictorias.com.ng'; } })();
         let SESSION_MASTER_TOKEN = localStorage.getItem('VIC_MASTER_TOKEN') || "";
         let CURRENT_ADMIN_IDENTITY = localStorage.getItem('VIC_ADMIN_EMAIL') || "Unauthenticated Session";
 
@@ -8466,6 +8489,7 @@
                 if (!t || !t.closest) return;
                 var btn = t.closest('button');
                 if (!btn || btn.disabled || btn.dataset.loading === '1') return;
+                if (btn.closest('#vicMail,#vicMailCompose')) return; // mail screen manages its own states
                 // Menu and tab buttons only change pages; never turn their labels into a spinner
                 if (btn.matches('.nav-sub-btn,.nav-group-btn,.agent-subview-link,.client-subview-link,.career-subview-link,.assessment-subview-link,.leads-subview-link')) return;
                 var oc = (btn.getAttribute('onclick') || '') + ' ' + (btn.textContent || '');
@@ -8479,7 +8503,7 @@
         })();
 
         async function executeSecureBridgeCall(systemTarget, actionTarget, analyticalPayload = {}, opts = {}) {
-            const url = (typeof WEBAPP_URL === "string" && WEBAPP_URL) || localStorage.getItem("VIC_WEBAPP_URL") || "https://thevictorias.com.ng";
+            const url = (typeof WEBAPP_URL === "string" && WEBAPP_URL) || localStorage.getItem("VIC_WEBAPP_URL") || "https://app.thevictorias.com.ng";
             if (!url) {
                 alert("Please enter your Web App URL in the login screen.");
                 return { success: false, message: "No endpoint URL" };
@@ -8647,7 +8671,7 @@
                 return;
             }
             if (!/^https?:\/\//i.test(url)) {
-                showErr('API URL must start with https:// (e.g. https://thevictorias.com.ng)');
+                showErr('API URL must start with https:// (e.g. https://app.thevictorias.com.ng)');
                 return;
             }
 
@@ -12422,45 +12446,7 @@
             });
         }
 
-        async function loadAgentOnlineUsage() {
-            const tbody = document.getElementById('agentOnlineUsageTableBody');
-            if (!tbody) return;
-            tbody.innerHTML = emptyRow('Loading…', 9);
-
-            const clientsRes = await executeSecureBridgeCall('agent', 'agent-get-clients', {});
-            const clients = clientsRes.data || [];
-            const ids = clients.map(c => c.ClientID).filter(Boolean);
-
-            const presRes = ids.length
-                ? await executeSecureBridgeCall('agent', 'agent-presence-list', { clientIds: ids })
-                : { presence: {} };
-            const presence = presRes.presence || {};
-
-            let onlineCount = 0;
-            tbody.innerHTML = clients.map(c => {
-                const p = presence[c.ClientID];
-                const isOnline = !!p;
-                if (isOnline) onlineCount++;
-                return `<tr>
-                    <td class="p-3">${isOnline
-                        ? '<span class="inline-flex items-center gap-1.5 text-emerald-400"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500 inline-block animate-pulse"></span>Online</span>'
-                        : '<span class="text-slate-600">Offline</span>'}</td>
-                    <td class="p-3 text-white font-medium">${escapeHtml(c.CompanyName || c.ClientID)}</td>
-                    <td class="p-3">${c.HoursUsed || 0}</td>
-                    <td class="p-3">${c.EmailsUsed || 0}</td>
-                    <td class="p-3">${c.ProposalsUsed || 0}</td>
-                    <td class="p-3">${c.DocumentsUsed || 0}</td>
-                    <td class="p-3 text-slate-500">${p ? fmtDate(p.ts) : '—'}</td>
-                    <td class="p-3 text-center">
-                        <button onclick="openChatForClient('${escapeHtml(c.ClientID)}')"
-                            class="text-xs px-2 py-1 bg-emerald-900 hover:bg-emerald-800 rounded text-emerald-200">Chat</button>
-                    </td>
-                </tr>`;
-            }).join('') || emptyRow('No clients yet.', 8);
-
-            const badgeEl = document.getElementById('onlineCountBadge');
-            if (badgeEl) badgeEl.textContent = onlineCount + ' online';
-        }
+        /* loadAgentOnlineUsage: unused older copy removed */
 
         function openChatForClient(clientId) {
             const navBtn = document.querySelector('[data-target-view="agent-livechat"]');
@@ -14244,58 +14230,7 @@ ${a.Status === 'Pending Review' ? `
             }).join('') : `<div class="col-span-3 text-center text-xs text-slate-500 py-8">No document types match this filter.</div>`;
         }
 
-        async function openConversationalDocAssistant(docId) {
-            const clientId = document.getElementById('docStudioClientId')?.value;
-            if (!clientId) { showToast('Select a client first.', 'error'); return; }
-            const spec = DOC_STUDIO_CATALOG.find(d => d.id === docId);
-            if (!spec) { showToast('Unknown document type.', 'error'); return; }
-
-            DOC_STUDIO_SPEC = spec;
-            Object.keys(DOC_STUDIO_TABLE_STATE).forEach(k => delete DOC_STUDIO_TABLE_STATE[k]);
-
-            document.getElementById('genDocTitle').textContent = spec.label;
-            document.getElementById('genDocSubtitle').textContent = `${docId} · ${spec.category} · client: ${(AGENT_CLIENTS_CACHE[clientId] || {}).CompanyName || clientId}`;
-
-            const noticeEl = document.getElementById('genDocTemplateNotice');
-            noticeEl.classList.add('hidden');
-            noticeEl.textContent = '';
-
-            let learnedColumns = null;
-            try {
-                const tRes = await executeSecureBridgeCall('agent', 'agent-get-document-template', { clientId, docId });
-                if (tRes.success && tRes.template && tRes.template.columns && tRes.template.columns.length) {
-                    learnedColumns = tRes.template.columns;
-                    noticeEl.classList.remove('hidden');
-                    noticeEl.textContent = `Using the format learned from "${tRes.template.fileName}" — columns: ${tRes.template.columns.join(', ')}.`;
-                }
-            } catch (e) { }
-
-            const fieldsWrap = document.getElementById('genDocFields');
-            fieldsWrap.innerHTML = (spec.fields || []).map(fd => {
-                const id = `genField_${fd.key}`;
-                const reqStar = fd.required ? '<span class="text-red-400">*</span>' : '';
-                if (fd.type === 'table') {
-                    return `<div><label class="block text-xs text-slate-400 mb-1">${escapeHtml(fd.label)} ${reqStar}</label>
-                        <div id="${id}_wrap"></div></div>`;
-                }
-                if (fd.type === 'textarea') {
-                    return `<div><label class="block text-xs text-slate-400 mb-1">${escapeHtml(fd.label)} ${reqStar}</label>
-                        <textarea id="${id}" ${fd.required ? 'required' : ''} rows="3"
-                            class="w-full bg-slate-950 border border-slate-800 rounded p-2 text-xs text-white"></textarea></div>`;
-                }
-                return `<div><label class="block text-xs text-slate-400 mb-1">${escapeHtml(fd.label)} ${reqStar}</label>
-                    <input type="text" id="${id}" ${fd.required ? 'required' : ''}
-                        class="w-full bg-slate-950 border border-slate-800 rounded p-2 text-xs text-white" /></div>`;
-            }).join('');
-
-            const tableFields = (spec.fields || []).filter(fd => fd.type === 'table');
-            tableFields.forEach(fd => {
-                const cols = (learnedColumns && tableFields.length === 1) ? learnedColumns : ['Item', 'Value'];
-                initDocStudioTableField(fd.key, cols);
-            });
-
-            document.getElementById('modalGenerateDocument').classList.remove('hidden');
-        }
+        /* openConversationalDocAssistant: unused older copy removed */
 
         function initDocStudioTableField(key, defaultColumns) {
             DOC_STUDIO_TABLE_STATE[key] = {
@@ -17844,21 +17779,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
             box.innerHTML = rows + (res && res.note ? `<p class="text-slate-500 mt-3">${_monEscape(res.note)}</p>` : '');
         }
 
-        function populateMonServiceFlagsClients() {
-            const sel = document.getElementById('monServiceFlagsClient');
-            if (!sel || typeof ALL_CLIENTS_CACHE === 'undefined') return;
-            const list = ALL_CLIENTS_CACHE || [];
-            if (!list.length && typeof populateAllClientsSelector === 'function') {
-                try { populateAllClientsSelector('monServiceFlagsClient'); return; } catch (_) { }
-            }
-            const prev = sel.value;
-            sel.innerHTML = '<option value="">Select client…</option>' + list.map(c => {
-                const id = c.ClientID || c.clientId || '';
-                const name = c.CompanyName || c.companyName || id;
-                return `<option value="${_monEscape(id)}">${_monEscape(name)} (${_monEscape(id)})</option>`;
-            }).join('');
-            if (prev) sel.value = prev;
-        }
+        /* populateMonServiceFlagsClients: unused older copy removed */
 
         async function loadMonitorServiceFlags() {
             const box = document.getElementById('monServiceFlagsBody');
@@ -18134,35 +18055,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
             }
         };
 
-        window.vicGlobalSetTable = function (columns, rows, title) {
-            window.__VIC_GLOBAL.columns = columns || [];
-            window.__VIC_GLOBAL.rows = rows || [];
-            var head = document.getElementById("vicGlobalTableHead");
-            var body = document.getElementById("vicGlobalTableBody");
-            var titleEl = document.getElementById("vicGlobalTableTitle");
-            var countEl = document.getElementById("vicGlobalTableCount");
-            var shell = document.getElementById("vicGlobalTableShell");
-            if (titleEl && title) titleEl.textContent = title;
-            if (!head || !body) return;
-            head.innerHTML = "<tr>" + (columns || []).map(function (c) {
-                return "<th>" + String(c.label || c.key || c).replace(/</g, "&lt;") + "</th>";
-            }).join("") + "</tr>";
-            body.innerHTML = (rows || []).map(function (row, idx) {
-                var cells = (columns || []).map(function (c) {
-                    var key = c.key || c;
-                    var val = row[key];
-                    if (val == null) val = "";
-                    if (typeof c.render === "function") {
-                        try { val = c.render(row, val); } catch (_) { }
-                    }
-                    return "<td>" + String(val).replace(/</g, "&lt;") + "</td>";
-                }).join("");
-                return '<tr data-idx="' + idx + '">' + cells + "</tr>";
-            }).join("") || '<tr><td colspan="' + Math.max(1, (columns || []).length) + '" class="text-slate-500 p-3">No rows</td></tr>';
-            if (countEl) countEl.textContent = (rows || []).length + " row(s)";
-            if (shell) shell.classList.add("open");
-            if (typeof vicGlobalFilterTable === "function") vicGlobalFilterTable();
-        };
+        /* vicGlobalSetTable: unused older copy removed */
 
         window.vicGlobalFilterTable = function () {
             var q = String((document.getElementById("vicGlobalSearch") || {}).value || "").trim().toLowerCase();
@@ -18242,32 +18135,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
             return false;
         };
 
-        window.vicAutoResolveRoutineApprovals = async function (list) {
-            list = list || [];
-            var auto = [], gated = [];
-            list.forEach(function (a) {
-                if (vicApprovalRequiresHuman(a)) gated.push(a);
-                else auto.push(a);
-            });
-            if (!auto.length) return { auto: 0, gated: gated.length };
-            var n = 0;
-            for (var i = 0; i < auto.length; i++) {
-                var a = auto[i];
-                var id = a.ApprovalID || a.approvalId || a.id;
-                if (!id) continue;
-                try {
-                    var res = await executeSecureBridgeCall("agent", "agent-approve-and-send", {
-                        approvalId: id,
-                        decision: "Approved",
-                        reviewedBy: (typeof CURRENT_ADMIN_IDENTITY !== "undefined" ? CURRENT_ADMIN_IDENTITY : "auto") || "auto",
-                        reviewNotes: "auto-send (non-appointment)",
-                        auto: true
-                    });
-                    if (res && res.success) n++;
-                } catch (_) { }
-            }
-            return { auto: n, gated: gated.length };
-        };
+        /* vicAutoResolveRoutineApprovals: unused older copy removed */
 
         document.addEventListener("DOMContentLoaded", function () {
             try {
@@ -20439,55 +20307,15 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
             };
 
             // --- Email campaigns ---
-            window.loadAdminEmailCampaigns = async function () {
-                try {
-                    var res = await bridge("agent", "agent-list-email-campaigns", {});
-                    var rows = (res && (res.campaigns || res.data)) || [];
-                    var el = document.getElementById("admEmailCampList");
-                    if (el) {
-                        el.innerHTML = rows.map(function (c) {
-                            return '<div class="text-xs border border-slate-800 rounded p-2 mb-1">' +
-                                (c.name || c.subject || c.id) + " · " + (c.status || "") +
-                                " · sent " + (c.sentCount || 0) + "</div>";
-                        }).join("") || '<p class="text-slate-500 text-xs">No email campaigns</p>';
-                    }
-                } catch (e) {
-                    toast(String(e.message || e), "error");
-                }
-            };
+            /* loadAdminEmailCampaigns: unused older copy removed */
 
-            window.adminCreateEmailCampaign = async function () {
-                var payload = {
-                    name: val("admEmName") || val("emCampName"),
-                    subject: val("admEmSubject") || val("emCampSubject"),
-                    body: val("admEmBody") || val("emCampBody"),
-                    ctaUrl: val("admEmCta") || "https://thevictorias.com.ng/interest",
-                    clientId: val("admEmClientId")
-                };
-                if (!payload.subject || !payload.body) return toast("subject and body required", "error");
-                var res = await bridge("agent", "agent-create-email-campaign", payload);
-                toast((res && res.message) || (res && res.success ? "Email campaign created" : "Failed"), res && res.success ? "success" : "error");
-                if (typeof loadAdminEmailCampaigns === "function") loadAdminEmailCampaigns();
-            };
+            /* adminCreateEmailCampaign: unused older copy removed */
 
-            window.adminStartEmailCampaign = async function () {
-                var id = val("admEmCampId") || val("emCampId");
-                if (!id) return toast("campaign id required", "error");
-                var res = await bridge("agent", "agent-start-email-campaign", { campaignId: id });
-                toast((res && res.message) || "Started", res && res.success ? "success" : "error");
-            };
+            /* adminStartEmailCampaign: unused older copy removed */
 
-            window.adminPauseEmailCampaign = async function () {
-                var id = val("admEmCampId") || val("emCampId");
-                var res = await bridge("agent", "agent-pause-email-campaign", { campaignId: id });
-                toast((res && res.message) || "Paused", res && res.success ? "success" : "error");
-            };
+            /* adminPauseEmailCampaign: unused older copy removed */
 
-            window.adminProcessEmailBatch = async function () {
-                var id = val("admEmCampId") || val("emCampId");
-                var res = await bridge("agent", "agent-process-email-campaign-batch", { campaignId: id });
-                toast((res && res.message) || "Batch processed", res && res.success ? "success" : "error");
-            };
+            /* adminProcessEmailBatch: unused older copy removed */
 
             window.adminCreateAndQueueFromLeads = async function () {
                 toast("Use Create email campaign + import recipients, then Start", "info");
@@ -20657,28 +20485,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
         /* Separate Victorias outreach from client sales campaigns */
         (function () {
             var _create = window.adminCreateEmailCampaign;
-            window.adminCreateEmailCampaign = async function () {
-                // Force company-owned campaign metadata
-                var origBridge = window.executeSecureBridgeCall;
-                if (typeof origBridge === "function" && !window.__vicEmailOwnerPatched) {
-                    window.__vicEmailOwnerPatched = true;
-                    window.executeSecureBridgeCall = async function (system, action, payload) {
-                        payload = payload || {};
-                        if (action === "agent-create-email-campaign") {
-                            payload.owner = "victorias";
-                            payload.purpose = "company_client_acquisition";
-                            payload.scope = "internal_outreach";
-                            payload.clientId = payload.clientId || ""; // empty = not a client campaign
-                            payload.isClientCampaign = false;
-                        }
-                        if (action === "agent-add-email-campaign-recipients" || action === "agent-add-email-campaign-recipients-from-leads") {
-                            payload.owner = "victorias";
-                        }
-                        return origBridge(system, action, payload);
-                    };
-                }
-                if (typeof _create === "function") return _create();
-            };
+            /* adminCreateEmailCampaign: unused older copy removed */
 
             // Banner on sales view if missing
             document.addEventListener("DOMContentLoaded", function () {
@@ -20834,22 +20641,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                     toast(String(e.message || e), "error");
                 }
             };
-            window.vicImportOutreachLeadsCsv = function () {
-                var input = document.getElementById("vicLeadCsvFile");
-                if (!input || !input.files || !input.files[0]) return toast("Choose CSV", "error");
-                var reader = new FileReader();
-                reader.onload = async function () {
-                    var rows = parseRichCsv(reader.result);
-                    var msg = document.getElementById("vicLeadCsvMsg");
-                    if (!rows.length) return toast("No valid emails", "error");
-                    if (msg) msg.textContent = "Importing " + rows.length + "…";
-                    var res = await bridge("agent-import-outreach-leads", { rows: rows, owner: "victorias" });
-                    if (msg) msg.textContent = (res && res.message) || ("Imported " + rows.length);
-                    toast((res && res.message) || "Done", res && res.success !== false ? "success" : "error");
-                    vicLoadOutreachLeads();
-                };
-                reader.readAsText(input.files[0]);
-            };
+            /* vicImportOutreachLeadsCsv: unused older copy removed */
             function renderLeadsTables(rows) {
                 rows = rows || [];
                 window.__vicOutreachLeads = rows;
@@ -20876,9 +20668,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                     renderLeadsTables((res && (res.leads || res.rows || res.data)) || []);
                 } catch (e) { toast(String(e.message || e), "error"); }
             };
-            window.vicToggleSelectAllLeads = function (on) {
-                document.querySelectorAll(".vic-lead-cb").forEach(function (cb) { cb.checked = !!on; });
-            };
+            /* vicToggleSelectAllLeads: unused older copy removed */
             async function attachRows(rows) {
                 var id = val("emcActiveId");
                 var msg = document.getElementById("emcImportMsg");
@@ -20889,20 +20679,8 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                 if (msg) msg.textContent = (res && res.message) || ("Attached " + rows.length);
                 toast((res && res.message) || "Attached", res && res.success !== false ? "success" : "error");
             }
-            window.vicAttachAllLibraryLeads = async function () {
-                if (!window.__vicOutreachLeads || !window.__vicOutreachLeads.length) await vicLoadOutreachLeads();
-                attachRows(window.__vicOutreachLeads || []);
-            };
-            window.vicAttachSelectedLibraryLeads = function () {
-                var map = {};
-                (window.__vicOutreachLeads || []).forEach(function (r) { map[String(r.email || "").toLowerCase()] = r; });
-                var rows = [];
-                document.querySelectorAll(".vic-lead-cb:checked").forEach(function (cb) {
-                    var em = (cb.getAttribute("data-email") || "").toLowerCase();
-                    if (map[em]) rows.push(map[em]);
-                });
-                attachRows(rows);
-            };
+            /* vicAttachAllLibraryLeads: unused older copy removed */
+            /* vicAttachSelectedLibraryLeads: unused older copy removed */
             // campaign id sync for send screen
             function syncCampId() {
                 var a = document.getElementById("emcActiveId");
@@ -20913,11 +20691,11 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                 }
             }
             var _s = window.adminStartEmailCampaign;
-            window.adminStartEmailCampaign = async function () { syncCampId(); if (_s) return _s(); };
+            /* adminStartEmailCampaign: unused older copy removed */
             var _b = window.adminProcessEmailBatch;
-            window.adminProcessEmailBatch = async function () { syncCampId(); if (_b) return _b(); };
+            /* adminProcessEmailBatch: unused older copy removed */
             var _p = window.adminPauseEmailCampaign;
-            window.adminPauseEmailCampaign = async function () { syncCampId(); if (_p) return _p(); };
+            /* adminPauseEmailCampaign: unused older copy removed */
 
             var _ago = window.adminGo;
             if (typeof _ago === "function") {
@@ -21097,64 +20875,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                 };
             };
 
-            window.vicImportOutreachLeadsCsv = function () {
-                var input = document.getElementById("vicLeadCsvFile");
-                if (!input || !input.files || !input.files[0]) {
-                    if (typeof showToast === "function") showToast("Choose a CSV file", "error");
-                    return;
-                }
-                var file = input.files[0];
-                var reader = new FileReader();
-                reader.onload = async function () {
-                    var msg = document.getElementById("vicLeadCsvMsg");
-                    var parsed = vicParseLeadsCsvText(reader.result);
-                    if (msg) {
-                        msg.textContent = parsed.rows.length
-                            ? ("Parsed " + parsed.rows.length + " email(s). Headers mapped: " + parsed.mappedHeaders)
-                            : (parsed.error || "No emails");
-                    }
-                    if (!parsed.rows.length) {
-                        // AI fallback
-                        if (msg) msg.textContent = "Local parse found 0 emails — asking AI to extract…";
-                        try {
-                            var aiRes = await executeSecureBridgeCall("agent", "agent-ai-extract-outreach-leads", {
-                                csvText: String(reader.result || "").slice(0, 120000),
-                                fileName: file.name
-                            });
-                            if (aiRes && aiRes.success && (aiRes.rows || aiRes.leads || []).length) {
-                                parsed.rows = aiRes.rows || aiRes.leads;
-                                if (msg) msg.textContent = "AI extracted " + parsed.rows.length + " lead(s)";
-                            } else {
-                                if (typeof showToast === "function") {
-                                    showToast((aiRes && aiRes.message) || "No valid emails — check CSV is comma-separated with an Email column", "error");
-                                }
-                                return;
-                            }
-                        } catch (e) {
-                            if (typeof showToast === "function") showToast(String(e.message || e), "error");
-                            return;
-                        }
-                    }
-                    if (msg) msg.textContent = "Importing " + parsed.rows.length + " to Mongo…";
-                    try {
-                        var res = await executeSecureBridgeCall("agent", "agent-import-outreach-leads", {
-                            rows: parsed.rows,
-                            owner: "victorias"
-                        });
-                        if (msg) msg.textContent = (res && res.message) || ("Imported " + parsed.rows.length);
-                        if (typeof showToast === "function") {
-                            showToast((res && res.message) || "Import done", res && res.success !== false ? "success" : "error");
-                        }
-                        if (typeof vicLoadOutreachLeads === "function") vicLoadOutreachLeads();
-                    } catch (e2) {
-                        if (typeof showToast === "function") showToast(String(e2.message || e2), "error");
-                    }
-                };
-                reader.onerror = function () {
-                    if (typeof showToast === "function") showToast("Could not read file", "error");
-                };
-                reader.readAsText(file);
-            };
+            /* vicImportOutreachLeadsCsv: unused older copy removed */
 
             // Open subgroup when opening any vic view
             var _ago = window.adminGo;
@@ -21186,61 +20907,9 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                 return String(r.leadId || r.id || r.email || "").trim();
             }
 
-            window.vicRenderOutreachLeadsTable = function (rows) {
-                rows = rows || window.__vicOutreachLeads || [];
-                window.__vicOutreachLeads = rows;
-                var q = (document.getElementById("vicLeadSearch") && document.getElementById("vicLeadSearch").value || "").toLowerCase().trim();
-                var filtered = !q ? rows : rows.filter(function (r) {
-                    var blob = [r.name, r.email, r.company, r.title, r.phone, r.stage].join(" ").toLowerCase();
-                    return blob.indexOf(q) >= 0;
-                });
-                var t1 = document.getElementById("vicLeadsTable");
-                var countEl = document.getElementById("vicLeadsCount");
-                if (countEl) countEl.textContent = "(" + filtered.length + (q ? " filtered" : "") + " / " + rows.length + ")";
-                if (!t1) return;
-                if (!filtered.length) {
-                    t1.innerHTML = '<tr><td colspan="9" class="p-3 text-slate-500">No leads yet</td></tr>';
-                    return;
-                }
-                t1.innerHTML = filtered.map(function (r, idx) {
-                    var li = r.linkedin || r.linkedIn || "";
-                    var liHtml = li
-                        ? '<a class="text-sky-400 underline" href="' + esc(li) + '" target="_blank" rel="noopener">Profile</a>'
-                        : "—";
-                    var id = leadKey(r);
-                    return '<tr class="border-t border-slate-800 hover:bg-slate-900/50">' +
-                        '<td class="p-2 text-slate-500">' + (idx + 1) + '</td>' +
-                        '<td class="p-2">' + esc(r.name || "") + '</td>' +
-                        '<td class="p-2 font-mono text-[10px]">' + esc(r.email || "") + '</td>' +
-                        '<td class="p-2">' + esc(r.phone || "") + '</td>' +
-                        '<td class="p-2">' + esc(r.title || r.position || "") + '</td>' +
-                        '<td class="p-2">' + esc(r.company || "") + '</td>' +
-                        '<td class="p-2">' + liHtml + '</td>' +
-                        '<td class="p-2"><span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px]">' + esc(r.stage || "new") + '</span></td>' +
-                        '<td class="p-2 whitespace-nowrap">' +
-                        '<button type="button" class="text-emerald-400 hover:underline mr-2" data-vic-edit="' + esc(id) + '">Edit</button>' +
-                        '<button type="button" class="text-red-400 hover:underline" data-vic-del="' + esc(id) + '">Delete</button>' +
-                        '</td></tr>';
-                }).join("");
-                t1.querySelectorAll("[data-vic-edit]").forEach(function (btn) {
-                    btn.onclick = function () { vicOpenLeadEdit(btn.getAttribute("data-vic-edit")); };
-                });
-                t1.querySelectorAll("[data-vic-del]").forEach(function (btn) {
-                    btn.onclick = function () { vicDeleteOutreachLead(btn.getAttribute("data-vic-del")); };
-                });
-                // pick table too
-                var t2 = document.getElementById("vicLeadsPickTable");
-                if (t2) {
-                    t2.innerHTML = filtered.map(function (r) {
-                        return '<tr class="border-t border-slate-800"><td class="p-2"><input type="checkbox" class="vic-lead-cb" data-email="' + esc(r.email || "") + '"/></td>' +
-                            '<td class="p-2">' + esc(r.name || "") + '</td><td class="p-2">' + esc(r.email || "") + '</td><td class="p-2">' + esc(r.company || "") + '</td></tr>';
-                    }).join("") || '<tr><td colspan="4" class="p-2 text-slate-500">No leads</td></tr>';
-                }
-            };
+            /* vicRenderOutreachLeadsTable: unused older copy removed */
 
-            window.vicFilterOutreachLeads = function () {
-                vicRenderOutreachLeadsTable(window.__vicOutreachLeads || []);
-            };
+            /* vicFilterOutreachLeads: unused older copy removed */
 
             var _load = window.vicLoadOutreachLeads;
             window.vicLoadOutreachLeads = async function () {
@@ -21402,98 +21071,12 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
             window.__vicLeadsPage = 1;
             window.__vicLeadsPageSize = 50;
 
-            window.vicRenderOutreachLeadsTable = function (rows) {
-                rows = rows || window.__vicOutreachLeads || [];
-                // hide deleted stages client-side too
-                rows = rows.filter(function (r) {
-                    return String(r.stage || "") !== "deleted" && String(r.status || "") !== "deleted";
-                });
-                // dedupe by email for display
-                var byE = {};
-                rows.forEach(function (r) {
-                    var em = String(r.email || "").toLowerCase();
-                    if (!em) return;
-                    if (!byE[em]) byE[em] = r;
-                });
-                rows = Object.keys(byE).map(function (k) { return byE[k]; });
-                window.__vicOutreachLeads = rows;
+            /* vicRenderOutreachLeadsTable: unused older copy removed */
 
-                var q = (document.getElementById("vicLeadSearch") && document.getElementById("vicLeadSearch").value || "").toLowerCase().trim();
-                var filtered = !q ? rows : rows.filter(function (r) {
-                    var blob = [r.name, r.email, r.company, r.title, r.phone, r.stage].join(" ").toLowerCase();
-                    return blob.indexOf(q) >= 0;
-                });
-
-                var pageSize = window.__vicLeadsPageSize || 50;
-                var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-                if (window.__vicLeadsPage > totalPages) window.__vicLeadsPage = totalPages;
-                if (window.__vicLeadsPage < 1) window.__vicLeadsPage = 1;
-                var page = window.__vicLeadsPage;
-                var start = (page - 1) * pageSize;
-                var pageRows = filtered.slice(start, start + pageSize);
-
-                var t1 = document.getElementById("vicLeadsTable");
-                var countEl = document.getElementById("vicLeadsCount");
-                var info = document.getElementById("vicLeadsPageInfo");
-                if (countEl) countEl.textContent = "(" + filtered.length + (q ? " filtered" : "") + " / " + rows.length + ")";
-                if (info) info.textContent = "Page " + page + " of " + totalPages + " · " + pageSize + " per page · showing " + pageRows.length;
-
-                function esc(s) {
-                    return String(s == null ? "" : s)
-                        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-                }
-                function leadKey(r) {
-                    return String(r.leadId || r.email || "").trim();
-                }
-
-                if (!t1) return;
-                if (!pageRows.length) {
-                    t1.innerHTML = '<tr><td colspan="9" class="p-3 text-slate-500">No leads yet</td></tr>';
-                    return;
-                }
-                t1.innerHTML = pageRows.map(function (r, idx) {
-                    var li = r.linkedin || r.linkedIn || "";
-                    var liHtml = li
-                        ? '<a class="text-sky-400 underline" href="' + esc(li) + '" target="_blank" rel="noopener">Profile</a>'
-                        : "—";
-                    var id = leadKey(r);
-                    var num = start + idx + 1;
-                    return '<tr class="border-t border-slate-800 hover:bg-slate-900/50">' +
-                        '<td class="p-2 text-slate-500">' + num + '</td>' +
-                        '<td class="p-2">' + esc(r.name || "") + '</td>' +
-                        '<td class="p-2 font-mono text-[10px]">' + esc(r.email || "") + '</td>' +
-                        '<td class="p-2">' + esc(r.phone || "") + '</td>' +
-                        '<td class="p-2">' + esc(r.title || r.position || "") + '</td>' +
-                        '<td class="p-2">' + esc(r.company || "") + '</td>' +
-                        '<td class="p-2">' + liHtml + '</td>' +
-                        '<td class="p-2"><span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px]">' + esc(r.stage || "new") + '</span></td>' +
-                        '<td class="p-2 whitespace-nowrap">' +
-                        '<button type="button" class="text-emerald-400 hover:underline mr-2" data-vic-edit="' + esc(id) + '">Edit</button>' +
-                        '<button type="button" class="text-red-400 hover:underline" data-vic-del="' + esc(id) + '">Delete</button>' +
-                        '</td></tr>';
-                }).join("");
-
-                t1.querySelectorAll("[data-vic-edit]").forEach(function (btn) {
-                    btn.onclick = function () { if (typeof vicOpenLeadEdit === "function") vicOpenLeadEdit(btn.getAttribute("data-vic-edit")); };
-                });
-                t1.querySelectorAll("[data-vic-del]").forEach(function (btn) {
-                    btn.onclick = function () { if (typeof vicDeleteOutreachLead === "function") vicDeleteOutreachLead(btn.getAttribute("data-vic-del")); };
-                });
-            };
-
-            window.vicLeadsPrevPage = function () {
-                window.__vicLeadsPage = Math.max(1, (window.__vicLeadsPage || 1) - 1);
-                vicRenderOutreachLeadsTable(window.__vicOutreachLeads);
-            };
-            window.vicLeadsNextPage = function () {
-                window.__vicLeadsPage = (window.__vicLeadsPage || 1) + 1;
-                vicRenderOutreachLeadsTable(window.__vicOutreachLeads);
-            };
+            /* vicLeadsPrevPage: unused older copy removed */
+            /* vicLeadsNextPage: unused older copy removed */
             var _filter = window.vicFilterOutreachLeads;
-            window.vicFilterOutreachLeads = function () {
-                window.__vicLeadsPage = 1;
-                vicRenderOutreachLeadsTable(window.__vicOutreachLeads || []);
-            };
+            /* vicFilterOutreachLeads: unused older copy removed */
         })();
     </script>
 
@@ -21939,14 +21522,8 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
             }
 
-            window.vicOnCampPickChange = function (id) {
-                setVal("emcActiveId", id || "");
-                setVal("emcSendId", id || "");
-            };
-            window.vicOnCampSendChange = function (id) {
-                setVal("emcSendId", id || "");
-                setVal("emcActiveId", id || "");
-            };
+            /* vicOnCampPickChange: unused older copy removed */
+            /* vicOnCampSendChange: unused older copy removed */
 
             function fillCampSelects(rows) {
                 rows = rows || [];
@@ -22058,11 +21635,7 @@ ${i.type === 'email' ? `<button onclick="openSendViaIntegrationModal('${escapeHt
                 }
             };
 
-            window.vicToggleSelectAllLeads = function (on) {
-                document.querySelectorAll(".vic-lead-pick").forEach(function (c) {
-                    c.checked = !!on;
-                });
-            };
+            /* vicToggleSelectAllLeads: unused older copy removed */
 
             window.vicAttachAllLibraryLeads = async function () {
                 var id = val("emcActiveId");
@@ -24730,12 +24303,62 @@ function vicNotifyNewEmail(msg) {
 }
 async function vicSaveMailboxRule() { const address = (document.getElementById("vicRuleAddr") || {}).value.trim(), scope = (document.getElementById("vicRuleScope") || {}).value, department = (document.getElementById("vicRuleDept") || {}).value.trim(); const res = await executeSecureBridgeCall("agent", "admin-email-rule-save", { address, scope, department }); if (!res || !res.success) return alert((res && res.message) || "Failed"); document.getElementById("vicRuleAddr").value = ""; vicLoadAdminEmails(true); }
 async function vicSaveAdminDept() { const email = (document.getElementById("vicStaffDeptEmail") || {}).value, department = (document.getElementById("vicStaffDeptVal") || {}).value; const res = await executeSecureBridgeCall("agent", "admin-admin-dept-save", { email, department }); if (!res || !res.success) return alert((res && res.message) || "Failed"); vicLoadAdminEmails(true); }
+let vicMailRows = [], vicMailSeq = 0;
+function vicMailEsc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function vicMailId(r) { return String(r._id || r.emailId || ""); }
+function vicMailDate(d) { return String(d || "").replace("T", " ").slice(0, 16); }
+function vicMailBox() { return document.getElementById("vicEmailBoxSel").value || "inbound"; }
+function vicMailCompose(open) { document.getElementById("vicMailCompose").classList.toggle("open", open); if (open) document.getElementById("vicComposeTo").focus(); }
+function vicMailShowList() { document.getElementById("vicMailReader").hidden = true; document.getElementById("vicEmailDeskBox").hidden = false; }
+function vicMailSwitch(box) {
+  if (box) document.getElementById("vicEmailBoxSel").value = box;
+  vicMailRows = []; vicMailShowList();
+  document.getElementById("vicEmailDeskBox").innerHTML = '<div class="note">Loading mail...</div>';
+  vicLoadAdminEmails(false);
+}
+function vicMailRenderList() {
+  const el = document.getElementById("vicEmailDeskBox"), box = vicMailBox();
+  el.onclick = e => { const row = e.target.closest(".row"); if (row) vicMailOpen(row.dataset.id); };
+  document.querySelectorAll("#vicMail .folder").forEach(b => b.classList.toggle("on", b.dataset.box === box));
+  const q = document.getElementById("vicMailSearch").value.trim().toLowerCase();
+  const rows = vicMailRows.filter(r => !q || [r.subject, r.from, r.to, r.text].join(" ").toLowerCase().includes(q));
+  if (!rows.length) { el.innerHTML = '<div class="note">' + (q ? "No messages match your search." : "No messages here.") + "</div>"; return; }
+  el.innerHTML = rows.map(r => '<button type="button" class="row" data-id="' + vicMailEsc(vicMailId(r)) + '"><span><strong>' +
+    vicMailEsc(box === "outbound" ? "To: " + (r.to || "") : (r.from || r.fromEmail || "Unknown sender")) + '</strong></span><span class="sn">' +
+    vicMailEsc(r.subject || "(No subject)") + '<span class="muted"> - ' + vicMailEsc(String(r.text || "").slice(0, 120)) + "</span></span><span class=\"muted\">" +
+    (Array.isArray(r.attachments) && r.attachments.length ? '<i class="fa-solid fa-paperclip"></i> ' : "") + vicMailEsc(vicMailDate(r.date)) + "</span></button>").join("");
+}
+function vicMailOpen(id) {
+  const r = vicMailRows.find(x => vicMailId(x) === id); if (!r) return;
+  const box = vicMailBox(), el = document.getElementById("vicMailReader");
+  const att = (Array.isArray(r.attachments) ? r.attachments : []).map(a => {
+    const name = '<i class="fa-solid fa-paperclip"></i> ' + vicMailEsc(a.filename || a.name || "Attachment"), url = String(a.download_url || a.url || "");
+    return /^(https?:\/\/|\/)/i.test(url) ? '<a class="att" target="_blank" rel="noopener" href="' + vicMailEsc(url) + '">' + name + "</a>" : '<span class="att">' + name + "</span>";
+  }).join("");
+  el.innerHTML = '<div class="bar"><button type="button" class="pill" data-act="back">← Back</button>' +
+    (box === "trash" ? '<button type="button" class="pill" data-act="restore">Restore</button>' : '<button type="button" class="pill" data-act="delete">Delete</button>') + "</div>" +
+    "<h3>" + vicMailEsc(r.subject || "(No subject)") + "</h3><div><strong>" + vicMailEsc(r.from || r.fromEmail || "") + '</strong></div><div class="muted">to ' + vicMailEsc(r.to || "") + " · " + vicMailEsc(vicMailDate(r.date)) + " · " + vicMailEsc(r.purpose || "general") + "</div>" +
+    (box === "trash" && r.expiresAt ? '<div class="muted">Deleted permanently on ' + vicMailEsc(String(r.expiresAt).slice(0, 10)) + "</div>" : "") +
+    '<div class="body">' + vicMailEsc(String(r.text || "").trim() || "(Empty message)") + "</div>" + att +
+    (box === "inbound" ? '<div><button type="button" class="pill" data-act="reply">Reply</button></div>' : "");
+  el.onclick = e => {
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    const act = b.dataset.act;
+    if (act === "back") return vicMailShowList();
+    if (act === "delete") return vicDeleteAdminEmail(id, box);
+    if (act === "restore") return vicRestoreAdminEmail(id);
+    const from = String(r.from || r.fromEmail || ""), m = /<([^>]+)>/.exec(from);
+    document.getElementById("vicComposeTo").value = (m ? m[1] : from).trim();
+    document.getElementById("vicComposeSubject").value = /^re:/i.test(r.subject || "") ? r.subject : "Re: " + (r.subject || "");
+    vicMailCompose(true); document.getElementById("vicComposeBody").focus();
+  };
+  document.getElementById("vicEmailDeskBox").hidden = true; el.hidden = false;
+}
 async function vicLoadAdminEmails(silent) {
-  const boxEl = document.getElementById("vicEmailBoxSel");
-  const box = (boxEl && boxEl.value) || "inbound";
+  const seq = ++vicMailSeq;
+  const box = vicMailBox();
   const purpose = (document.getElementById("vicEmailPurposeSel") || {}).value || "all";
   const listEl = document.getElementById("vicEmailDeskBox");
-  if (!silent && listEl && !listEl.dataset.loaded) listEl.innerHTML = "<div class=\"text-xs text-slate-400\">Loading " + box + " emails...</div>";
   const mb = await executeSecureBridgeCall("agent", "admin-email-mailbox", {});
   if (mb && mb.success) {
     const ae = document.getElementById("vicMyAssignedEmail"); if (ae) ae.textContent = mb.assignedEmail || "";
@@ -24747,11 +24370,12 @@ async function vicLoadAdminEmails(silent) {
     }
   }
   const res = await executeSecureBridgeCall("agent", "admin-email-list", { box, purpose });
-  if (!res || !res.success) { if (!silent && listEl) listEl.innerHTML = "<div class=\"text-xs text-red-400\">" + ((res && res.message) || "Failed to load emails") + "</div>"; return; }
+  if (seq !== vicMailSeq) return; // a newer request replaced this one
+  if (!res || !res.success) { if (!silent && listEl) listEl.innerHTML = '<div class="note">Mail did not load: ' + vicMailEsc((res && res.message) || "no response") + ". Press refresh to try again.</div>"; return; }
   const rows = res.emails || [];
   if (box === "inbound") {
     for (const r of rows) {
-      const k = String(r.emailId || r._id || "");
+      const k = vicMailId(r);
       if (k && !window._vicKnownInboundIds.has(k)) {
         window._vicKnownInboundIds.add(k);
         if (window._vicEmailInitialized) vicNotifyNewEmail(r);
@@ -24759,35 +24383,20 @@ async function vicLoadAdminEmails(silent) {
     }
     window._vicEmailInitialized = true;
   }
-  if (!listEl) return;
-  listEl.dataset.loaded = "1";
-  if (!rows.length) { listEl.innerHTML = "<div class=\"text-xs text-slate-500\">No " + box + " emails match this filter.</div>"; return; }
-  listEl.innerHTML = rows.map(r => {
-    const rid = String(r._id || r.emailId || "");
-    const actionBtn = box === "trash"
-      ? "<button type=\"button\" onclick=\"vicRestoreAdminEmail('" + rid + "')\" class=\"text-[11px] px-2 py-0.5 rounded bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/40\">Restore</button>"
-      : "<button type=\"button\" onclick=\"vicDeleteAdminEmail('" + rid + "', '" + box + "')\" class=\"text-[11px] px-2 py-0.5 rounded bg-red-600/20 text-red-300 hover:bg-red-600/40\">Delete (30d)</button>";
-    const attHtml = Array.isArray(r.attachments) && r.attachments.length
-      ? ("<div class=\"flex flex-wrap gap-1.5 pt-1\">" + r.attachments.map(a => {
-          const fn = String(a.filename || a.name || "Attachment").replace(/</g, "&lt;");
-          const url = a.download_url || a.url || "";
-          return url ? ("<a href=\"" + url + "\" target=\"_blank\" rel=\"noopener\" class=\"inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25\"><i class=\"fa-solid fa-paperclip\"></i>" + fn + "</a>") : ("<span class=\"inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300\"><i class=\"fa-solid fa-paperclip\"></i>" + fn + "</span>");
-        }).join("") + "</div>")
-      : "";
-    const expNote = box === "trash" && r.expiresAt ? ("<div class=\"text-[10px] text-amber-400/80\">Auto-purges on: " + String(r.expiresAt).slice(0, 10) + "</div>") : "";
-    const bodyPreview = String(r.text || "").trim() || "(Empty body)";
-    return "<div class=\"border border-slate-800 rounded p-2.5 bg-slate-900/70 space-y-1\"><div class=\"flex justify-between items-center gap-2 text-[11px]\"><span class=\"text-amber-400 font-semibold uppercase\">" + (r.purpose || "general") + "</span><div class=\"flex items-center gap-2\"><span class=\"text-slate-500\">" + String(r.date || "").replace("T", " ").slice(0, 16) + "</span>" + actionBtn + "</div></div><div class=\"text-xs font-semibold text-white\">" + String(r.subject || "(No subject)").replace(/</g, "&lt;") + "</div><div class=\"text-[11px] text-slate-400\">From: " + String(r.from || r.fromEmail || "").replace(/</g, "&lt;") + " → To: " + String(r.to || "").replace(/</g, "&lt;") + "</div><div class=\"text-xs text-slate-300 whitespace-pre-wrap\">" + bodyPreview.replace(/</g, "&lt;").slice(0, 400) + "</div>" + attHtml + expNote + "</div>";
-  }).join("");
+  vicMailRows = rows;
+  if (listEl) vicMailRenderList();
 }
 async function vicDeleteAdminEmail(id, box) {
   if (!confirm("Move this email to Trash? It will be retained for 30 days before permanent deletion.")) return;
   const res = await executeSecureBridgeCall("agent", "admin-email-delete", { id, box });
   if (!res || !res.success) return alert((res && res.message) || "Delete failed");
+  vicMailShowList();
   vicLoadAdminEmails(true);
 }
 async function vicRestoreAdminEmail(id) {
   const res = await executeSecureBridgeCall("agent", "admin-email-restore", { id });
   if (!res || !res.success) return alert((res && res.message) || "Restore failed");
+  vicMailShowList();
   vicLoadAdminEmails(true);
 }
 async function vicSendAdminDirectEmail() {
@@ -24804,12 +24413,18 @@ async function vicSendAdminDirectEmail() {
       if (b64) attachments.push({ filename: f.name, content: b64 });
     }
   }
-  const res = await executeSecureBridgeCall("agent", "admin-email-send", { fromEmail, to, purpose, subject, body, attachments });
+  const sendBtn = document.querySelector("#vicMailCompose .send");
+  if (sendBtn.disabled) return;
+  sendBtn.disabled = true; sendBtn.textContent = "Sending…";
+  let res;
+  try { res = await executeSecureBridgeCall("agent", "admin-email-send", { fromEmail, to, purpose, subject, body, attachments }); }
+  finally { sendBtn.disabled = false; sendBtn.textContent = "Send"; }
   if (!res || !res.success) return alert((res && res.message) || "Send failed");
   document.getElementById("vicComposeTo").value = ""; document.getElementById("vicComposeSubject").value = ""; document.getElementById("vicComposeBody").value = "";
   if (fInput) fInput.value = "";
   if (document.getElementById("vicComposeFileCount")) document.getElementById("vicComposeFileCount").textContent = "No files attached";
-  alert("Email sent from " + res.fromEmail + "!");
+  vicMailCompose(false);
+  alert("Email sent from " + (res.fromEmail || fromEmail) + "!");
   document.getElementById("vicEmailBoxSel").value = "outbound";
   vicLoadAdminEmails(true);
 }
@@ -24834,10 +24449,10 @@ setInterval(() => {
 }, 2500);
 document.addEventListener("click", e => {
   if (e.target && e.target.closest("[data-target-view=\"outbound-email\"]")) setTimeout(() => vicLoadAdminEmails(false), 150);
-  if (e.target && e.target.closest("button") && /Refresh/i.test(e.target.textContent)) setTimeout(() => vicLoadAdminEmails(false), 150);
+  if (e.target.closest && e.target.closest("#vicMailRefresh")) setTimeout(() => vicLoadAdminEmails(false), 150);
 });
 setTimeout(() => vicLoadAdminEmails(true), 1500);
-setInterval(() => vicLoadAdminEmails(true), 12000);
+setInterval(() => { if (!document.hidden) vicLoadAdminEmails(true); }, 12000);
 </script>
 <script>
 async function vicAutoSyncAiRoles() {
@@ -24881,7 +24496,6 @@ setTimeout(() => {
 <script src="./vic-realtime-harmonizer.js?v=3"></script>
 <script src="./vic-service-switches.js?v=1"></script>
 <script src="./vic-doc-pack.js?v=2"></script>
-<script src="./vic-email-reader.js?v=1"></script>
 <script>
 window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   if (typeof executeSecureBridgeCall === "function") {
@@ -25205,36 +24819,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   }, true);
 
   var _origEdit = window.openAgentClientEditModal || window.editAgentClient;
-  window.openAgentClientEditModal = async function(clientId) {
-    var cid = String(clientId || "").trim();
-    if (!cid) { unlockStuckButtons(); return; }
-    window.SELECTED_CLIENT_ID = cid;
-    try {
-      var res = await window.executeSecureBridgeCall("agent", "agent-get-client", { clientId: cid, ClientID: cid });
-      var c = (res && (res.client || res.data)) || {};
-      if (typeof _origEdit === "function") { try { await _origEdit(cid); } catch (_) {} }
-      var map = {
-        editClientId: cid,
-        editClientCompanyName: c.CompanyName || c.companyName || "",
-        editCompanyName: c.CompanyName || c.companyName || "",
-        editClientEmail: c.ContactEmail || c.contactEmail || "",
-        editContactEmail: c.ContactEmail || c.contactEmail || "",
-        editClientPhone: c.ContactPhone || c.contactPhone || "",
-        editContactPhone: c.ContactPhone || c.contactPhone || "",
-        editClientIndustry: c.Industry || c.industry || "",
-        editIndustry: c.Industry || c.industry || "",
-        editClientWebsite: c.Website || c.website || "",
-        editWebsite: c.Website || c.website || "",
-        editClientCountry: c.Country || c.country || "Nigeria",
-        editCountry: c.Country || c.country || "Nigeria",
-        editClientAbout: c.BusinessAbout || c.businessAbout || "",
-        editBusinessAbout: c.BusinessAbout || c.businessAbout || ""
-      };
-      Object.keys(map).forEach(function(id) { var el = document.getElementById(id); if (el) el.value = map[id]; });
-      var modal = document.getElementById("modalEditAgentClient") || document.getElementById("editAgentClientModal");
-      if (modal) { modal.classList.remove("hidden"); modal.style.display = "flex"; }
-    } finally { setTimeout(unlockStuckButtons, 60); }
-  };
+  /* openAgentClientEditModal: unused older copy removed */
   window.editAgentClient = window.openAgentClientEditModal;
 
   window.openClientFileBrowser = async function(clientId, folder) {
@@ -25659,10 +25244,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   }
 
   // Intercept notification list responses so each ID pops up at most ONCE while remaining in the bell
-  var origFetch = window.fetch;
-  if (typeof origFetch === "function" && !origFetch.__vicNotifWrapped) {
-    window.fetch = async function() {
-      var res = await origFetch.apply(this, arguments);
+  window.vicOnFetch(null, async function(res) {
       try {
         var clone = res.clone();
         var data = await clone.json();
@@ -25686,9 +25268,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
         }
       } catch (_) {}
       return res;
-    };
-    window.fetch.__vicNotifWrapped = true;
-  }
+  });
 
   // Also deduplicate identical floating approval toast cards on screen
   var mo = new MutationObserver(function() {
@@ -25861,10 +25441,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   }
 
   // Cache PdfURL from agent-get-invoices & agent-create-invoice responses
-  var origFetch = window.fetch;
-  if (typeof origFetch === "function" && !origFetch.__vicBillingWrapped) {
-    window.fetch = async function() {
-      var res = await origFetch.apply(this, arguments);
+  window.vicOnFetch(null, async function(res) {
       try {
         var clone = res.clone();
         var data = await clone.json();
@@ -25883,9 +25460,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
         }
       } catch (_) {}
       return res;
-    };
-    window.fetch.__vicBillingWrapped = true;
-  }
+  });
 
   var obs = new MutationObserver(cleanAddonsAndPolishBilling);
   function start() {
@@ -25901,7 +25476,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 (function(){
   async function bridgePost(action, payload) {
     if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
-    var url = (document.getElementById("webappUrl") || {}).value || localStorage.getItem("VIC_WEBAPP_URL") || "https://thevictorias.com.ng";
+    var url = (document.getElementById("webappUrl") || {}).value || localStorage.getItem("VIC_WEBAPP_URL") || "https://app.thevictorias.com.ng";
     var tok = localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("adminToken") || "";
     var res = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
       method: "POST",
@@ -26086,7 +25661,8 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 </script>
 <style id="vic-forensic-l2-hide">option[value="career-teams"], [data-target-view="career-teams"], #view-career-teams, option[value="agent-va-clients"], [data-target-view="agent-va-clients"], #view-agent-va-clients { display: none !important; }</style>
 
-<script id="vic-searchable-selects-and-console-guard">
+<!-- OFF: never ran before (syntax error, now repaired). Delete the type attribute to enable, after review. -->
+<script type="text/plain" id="vic-searchable-selects-and-console-guard">
 (function(){
   // 1. Upgrade selects with >= 5 options into Type-to-Select searchable dropdowns
   function enhanceSelects() {
@@ -26150,7 +25726,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       note.id = "vicConsoleStudioNotice";
       note.className = "mb-3 p-2.5 rounded-lg bg-slate-900 border border-amber-700/50 text-xs text-amber-200 flex items-center justify-between gap-2";
       note.innerHTML = '<span><i class="fa-solid fa-shield-halved mr-1.5"></i> <strong>Diagnostics &amp; Ops Console Only:</strong> Document generation is centralized in <strong>Document Studio</strong> (all 77 universal &amp; sector templates) to prevent duplicate workflows.</span>' +
-        '<button type="button" onclick="if(typeof adminGo==='function') adminGo('agent','agent-doc-studio')" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shrink-0">Open Document Studio</button>';
+        '<button type="button" onclick="if(typeof adminGo===\'function\') adminGo(\'agent\',\'agent-doc-studio\')" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shrink-0">Open Document Studio</button>';
       con.insertBefore(note, con.firstChild);
     }
     con.querySelectorAll("button, option").forEach(function(el) {
@@ -26227,7 +25803,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 (function(){
   async function api(action, payload) {
     if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
-    var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
+    var url = (document.getElementById("webappUrl") || {}).value || "https://app.thevictorias.com.ng";
     var tok = localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("adminToken") || "";
     var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
       method: "POST",
@@ -26371,13 +25947,14 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 </script>
 
 
-<script id="vic-all-9-screens-visual-fix">
+<!-- OFF: never ran before (syntax error, now repaired). Delete the type attribute to enable, after review. -->
+<script type="text/plain" id="vic-all-9-screens-visual-fix">
 (function(){
   async function api(action, payload) {
     if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
-    var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
+    var url = (document.getElementById("webappUrl") || {}).value || "https://app.thevictorias.com.ng";
     var tok = localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("adminToken") || "";
-    var r = await fetch(url.replace(//+$/, "") + "/v1/bridge", {
+    var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
       body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
@@ -26404,7 +25981,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       });
       prView.querySelectorAll("h3, h4, div").forEach(function(el) {
         var tx = (el.textContent || "").trim();
-        if (/^(Assign plan + add-ons to client|Add-on catalog & prices|+ Append add-ons (tick + quantity to ADD))$/i.test(tx)) {
+        if (/^(Assign plan + add-ons to client|Add-on catalog & prices|\+ Append add-ons \(tick \+ quantity to ADD\))$/i.test(tx)) {
           var box = el.closest("div.bg-slate-900, div.border, section") || el.parentElement;
           if (box && box !== prView) box.style.display = "none";
         }
@@ -26484,7 +26061,8 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 })();
 </script>
 
-<script id="vic-delete-legacy-pricing-panels">
+<!-- OFF: never ran before (syntax error, now repaired). Delete the type attribute to enable, after review. -->
+<script type="text/plain" id="vic-delete-legacy-pricing-panels">
 (function(){
   function purgeLegacyPricing() {
     // 1. Rename sidebar & breadcrumb text even when button/link has child icon elements
@@ -26513,7 +26091,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
     // 3. Delete Assign plan + add-ons panel, Append add-ons block, and Add-on catalog panel directly
     pr.querySelectorAll("h3, h4, div").forEach(function(el) {
       var txt = (el.textContent || "").trim();
-      if (/^(Assign plan + add-ons to client|+ Append add-ons (tick + quantity to ADD)|Add-on catalog & prices)$/i.test(txt)) {
+      if (/^(Assign plan + add-ons to client|\+ Append add-ons \(tick \+ quantity to ADD\)|Add-on catalog & prices)$/i.test(txt)) {
         var panel = el.closest("div.bg-slate-900, div.border.border-slate-800, div.space-y-4") || el.parentElement;
         if (panel && panel !== pr) panel.remove();
       }
@@ -26531,7 +26109,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 (function(){
   async function api(action, payload) {
     if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
-    var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
+    var url = (document.getElementById("webappUrl") || {}).value || "https://app.thevictorias.com.ng";
     var tok = localStorage.getItem("VIC_MASTER_TOKEN") || localStorage.getItem("adminToken") || "";
     var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
       method: "POST",
@@ -26725,7 +26303,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       var btn = this, msg = document.getElementById("vicChainMsgV2"); btn.disabled = true; btn.textContent = "Chaining…";
       try {
         var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || "";
-        var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
+        var url = (document.getElementById("webappUrl") || {}).value || "https://app.thevictorias.com.ng";
         var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" }, body: JSON.stringify({ domain: "agent", action: "agent-generate-document-pack", clientId: cid, docIds: chainList, format: document.getElementById("vicChainFmtV2").value || "docx", fields: inputs, inputs: inputs, holdForApproval: true }) });
         var res = await r.json(); msg.textContent = (res && res.message) || "Chained documents sent to Pending Approvals.";
         if (typeof showToast === "function") showToast(msg.textContent, res && res.success ? "success" : "error");
@@ -26743,9 +26321,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 
 <script id="vic-oauth-setup-helper">
 (function(){
-  var origFetch = window.fetch;
-  window.fetch = async function(input, init) {
-    var res = await origFetch.apply(this, arguments);
+  window.vicOnFetch(null, async function(res, input, init) {
     try {
       var url = typeof input === "string" ? input : (input && input.url) || "";
       if (url.includes("/v1/bridge")) {
@@ -26765,7 +26341,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       }
     } catch (_) {}
     return res;
-  };
+  });
 })();
 </script>
 
@@ -26800,7 +26376,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       btn.disabled = true; btn.textContent = "Sending…";
       try {
         var tok = sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || "";
-        var url = (document.getElementById("webappUrl") || {}).value || "https://thevictorias.com.ng";
+        var url = (document.getElementById("webappUrl") || {}).value || "https://app.thevictorias.com.ng";
         var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
@@ -26814,9 +26390,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
     };
   }
 
-  var _fetch = window.fetch;
-  window.fetch = async function(input, init) {
-    var res = await _fetch.apply(this, arguments);
+  window.vicOnFetch(null, async function(res, input, init) {
     try {
       var u = typeof input === "string" ? input : (input && input.url) || "";
       if (u.includes("/v1/bridge") && init && typeof init.body === "string") {
@@ -26835,7 +26409,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       }
     } catch (_) {}
     return res;
-  };
+  });
 })();
 </script>
 
@@ -27195,9 +26769,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   }
 
   // Capture admin approval / revision feedback whenever an approval action runs
-  var _origFetch = window.fetch;
-  window.fetch = async function(input, init) {
-    var res = await _origFetch.apply(this, arguments);
+  window.vicOnFetch(null, async function(res, input, init) {
     try {
       var u = typeof input === "string" ? input : (input && input.url) || "";
       if (u.includes("/v1/bridge") && init && typeof init.body === "string") {
@@ -27214,7 +26786,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       }
     } catch (_) {}
     return res;
-  };
+  });
 
   // Enrich openAiDocWizard with AI-learned questions & past approval insights
   var origOpenWiz = window.openAiDocWizard;
@@ -27283,25 +26855,6 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   }
 
   function mountStudioSubmenuAndView() {
-    // 1. Add "Certificate Studio" submenu item under Learning in the left sidebar
-    var certRegBtn = Array.from(document.querySelectorAll("button, a")).find(function(el) {
-      return /Certificates Registrar/i.test((el.textContent || "").trim()) && !el.dataset.vicStudioMenuAdded;
-    });
-    if (certRegBtn) {
-      certRegBtn.dataset.vicStudioMenuAdded = "1";
-      var menuBtn = certRegBtn.cloneNode(true);
-      menuBtn.id = "nav-certificate-studio";
-      menuBtn.removeAttribute("data-vic-studio-menu-added");
-      menuBtn.innerHTML = menuBtn.innerHTML.replace(/Certificates Registrar/i, "Certificate Studio");
-      menuBtn.onclick = function(e) {
-        e.preventDefault(); e.stopPropagation();
-        document.querySelectorAll("[id^='view-']").forEach(function(v) { v.classList.add("hidden"); });
-        var v = document.getElementById("view-certificate-studio");
-        if (v) v.classList.remove("hidden");
-      };
-      certRegBtn.parentNode.insertBefore(menuBtn, certRegBtn.nextSibling);
-    }
-
     // 2. Create dedicated #view-certificate-studio container inside main workspace
     var mainHost = (document.getElementById("view-assessment-certificates") || {}).parentNode;
     if (!mainHost || document.getElementById("view-certificate-studio")) return;
@@ -27311,7 +26864,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
 
     var view = document.createElement("div");
     view.id = "view-certificate-studio";
-    view.className = "hidden space-y-4 text-xs";
+    view.className = "hidden assessment-view flex-1 flex-col overflow-y-auto space-y-4 text-xs [&>*]:shrink-0";
     view.innerHTML = [
       '<div class="p-4 rounded-xl bg-slate-950 border border-amber-700/50 space-y-3">',
       '<div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-base font-bold text-amber-300">Certificate Design &amp; Anti-Forgery Studio</h3><p class="text-[11px] text-slate-400">Placeholders: {{studentName}}, {{courseName}}, {{score}}, {{grade}}, {{completionDate}}, {{certCode}}</p></div><span class="px-2.5 py-1 rounded bg-amber-950/70 border border-amber-700/50 text-[10px] text-amber-200">Guilloche + Micro-Watermark + SHA-256 Seal</span></div>',
@@ -27397,7 +26950,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
         ].filter(function(x) { return x.name || x.logoBase64; })
       };
     }
-    api("academyListCourses", {}).then(function(res) {
+    function loadCourses() { api("academyListCourses", {}).then(function(res) {
       var list = (res && (res.courses || res.items || res.data)) || [];
       var sel = document.getElementById("vicCdCourseId");
       if (sel && Array.isArray(list)) {
@@ -27406,7 +26959,9 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
           return '<option value="' + cid + '">' + (c.title || c.name || cid) + ' (' + cid + ')</option>';
         }).join("");
       }
-    }).catch(function() {});
+    }).catch(function() {}); }
+    loadCourses();
+    document.addEventListener("click", function(e) { if (e.target.closest && e.target.closest("[data-target-view='certificate-studio']")) loadCourses(); });
     document.getElementById("vicCdLoadBtn").onclick = async function() {
       var cid = document.getElementById("vicCdCourseId").value || "default";
       var r = await api("admin-get-course-certificate-design", { courseId: cid });
@@ -27452,7 +27007,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
       } finally { b.disabled = false; b.textContent = "Preview Tamper-Evident PDF"; }
     };
   }
-  setInterval(mountStudioSubmenuAndView, 800);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountStudioSubmenuAndView); else mountStudioSubmenuAndView();
 })();
 </script>
 
@@ -27488,71 +27043,11 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
     }
   }, true);
 
-  // 3. Clean Certificate Studio left-menu item (remove cloned Assessment onclick/data attrs)
-  setInterval(function() {
-    var mBtn = document.getElementById("nav-certificate-studio");
-    if (mBtn && !mBtn.dataset.vicIsolated) {
-      mBtn.dataset.vicIsolated = "1";
-      mBtn.removeAttribute("onclick");
-      mBtn.removeAttribute("data-view");
-      mBtn.removeAttribute("data-section");
-      var fresh = mBtn.cloneNode(true);
-      mBtn.parentNode.replaceChild(fresh, mBtn);
-      fresh.addEventListener("click", function(e) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        document.querySelectorAll("[id^='view-']").forEach(function(v) {
-          v.classList.add("hidden");
-          v.style.display = "none";
-        });
-        document.querySelectorAll("[id^=\x27view-assessment-\x27]").forEach(function(x){ x.classList.add("hidden"); x.style.display = "none"; });
-    var sv = document.getElementById("view-certificate-studio");
-    if (sv && sv.previousElementSibling && /ASSESSMENT ENGINE/i.test(sv.previousElementSibling.textContent || "")) { sv.previousElementSibling.style.display = "none"; }
-        if (sv) {
-          sv.classList.remove("hidden");
-          sv.style.display = "block";
-        }
-      }, true);
-    }
-  }, 400);
 })();
 </script>
 
 
-<script id="vic-ui-controller-v5">
-(function(){
-  window.VIC_API_BASE = ["https:/", "app." + "thevictorias.com.ng"].join("/");
-  document.addEventListener("click", function(e) {
-    var el = e.target.closest("[onclick*='openGenerateDocModal'], [onclick*='openAiDocWizard'], #view-agent-doc-studio [data-doc-id], #clientDocCatalog [data-doc-id]");
-    if (!el || el.closest("#vicCustomChainCard") || el.closest("#vicAiDocWizardModal") || el.closest("#vicVisibleAiWizBanner")) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    var oc = el.getAttribute("onclick") || "";
-    var m = oc.match(/['"]([a-z0-9_]{3,})['"]/i);
-    var docId = el.getAttribute("data-doc-id") || (m ? m[1] : "business_letter");
-    var tEl = el.querySelector("h4, h5, .font-semibold, .font-bold");
-    if (typeof window.openAiDocWizard === "function") window.openAiDocWizard({ docId: docId, label: tEl ? tEl.textContent.trim() : docId.replace(/_/g, " ") });
-  }, true);
-  setInterval(function() {
-    document.querySelectorAll("#nav-certificate-studio, #nav-certificate-studio-menu").forEach(function(dup) { dup.remove(); });
-    if (document.getElementById("nav-certificate-studio-item")) return;
-    var assessBtn = Array.from(document.querySelectorAll("aside button, nav button")).find(function(b) { return /Assessment portal/i.test((b.textContent || "").trim()); });
-    if (!assessBtn || !assessBtn.parentElement) return;
-    var wrap = assessBtn.parentElement.cloneNode(true);
-    var btn = wrap.querySelector("button") || wrap;
-    btn.id = "nav-certificate-studio-item";
-    btn.removeAttribute("onclick"); btn.removeAttribute("data-view"); btn.removeAttribute("data-section");
-    var sp = btn.querySelector("span"); if (sp) sp.textContent = "Certificate Studio";
-    var ic = btn.querySelector("i"); if (ic) ic.className = "fa-solid fa-award";
-    btn.addEventListener("click", function(e) {
-      e.preventDefault(); e.stopImmediatePropagation();
-      document.querySelectorAll("[id^='view-']").forEach(function(v) { v.classList.add("hidden"); v.style.display = "none"; });
-      var sv = document.getElementById("view-certificate-studio");
-      if (sv) { sv.classList.remove("hidden"); sv.style.display = "block"; }
-    }, true);
-    assessBtn.parentElement.parentNode.insertBefore(wrap, assessBtn.parentElement.nextSibling);
-  }, 400);
-})();
-</script>
+
 
 <script id="vic-conversational-ai-interview-wizard">
 (function(){
@@ -27716,8 +27211,7 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
     }
   }, 300);
 
-  var origFetch = window.fetch;
-  window.fetch = function(input, init) {
+  window.vicOnFetch(function(input, init) {
     try {
       var u = typeof input === "string" ? input : (input && input.url) || "";
       if (u.includes("/v1/bridge") && init && typeof init.body === "string" && window._vicWizardSigBase64) {
@@ -27728,82 +27222,12 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
         }
       }
     } catch (_) {}
-    return origFetch.apply(this, arguments);
-  };
+    });
 })();
 </script>
 
-<script id="vic-clean-banner-and-cert-submenu-v6">
-(function(){
-  function syncStudioSubmenu() {
-    // 1. Remove the extra top "Open AI Document Wizard" banner
-    var b = document.getElementById("vicVisibleAiWizBanner");
-    if (b) b.remove();
 
-    // 2. Find "Assessment portal" inside the Learning submenu and mount "Certificate Studio" cleanly right after it
-    var assessBtn = Array.from(document.querySelectorAll("aside button, nav button")).find(function(el) {
-      return /Assessment portal/i.test((el.textContent || "").trim()) && el.id !== "nav-certificate-studio-item";
-    });
-    if (!assessBtn || !assessBtn.parentElement) return;
 
-    var existing = document.getElementById("nav-certificate-studio-item");
-    if (!existing) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.id = "nav-certificate-studio-item";
-      btn.className = assessBtn.className;
-      btn.innerHTML = '<i class="fa-solid fa-award"></i><span>Certificate Studio</span>';
-      btn.addEventListener("click", function(e) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        document.querySelectorAll("[id^='view-']").forEach(function(v) {
-          v.classList.add("hidden");
-          v.style.display = "none";
-        });
-        var sv = document.getElementById("view-certificate-studio");
-        if (sv) {
-          sv.classList.remove("hidden");
-          sv.style.display = "block";
-        }
-      }, true);
-      assessBtn.parentElement.insertBefore(btn, assessBtn.nextSibling);
-    }
-  }
-  setInterval(syncStudioSubmenu, 350);
-})();
-</script>
-
-<script id="vic-cert-studio-container-fix-v7">
-(function(){
-  function showCertificateStudioView() {
-    // 1. Find the visible main content area where [id^='view-'] sections live
-    var refView = document.getElementById("view-assessment-certificates") || document.getElementById("view-assessment-students") || document.querySelector("[id^='view-']");
-    var host = (refView && refView.parentElement) || document.querySelector("main") || document.body;
-
-    // 2. Ensure #view-certificate-studio exists inside that exact host container
-    var sv = document.getElementById("view-certificate-studio");
-    if (sv && sv.parentElement !== host) {
-      host.appendChild(sv);
-    }
-
-    // 3. Hide all other [id^='view-'] siblings and force-show #view-certificate-studio + any hidden ancestor
-    document.querySelectorAll("[id^='view-']").forEach(function(v) {
-      if (v.id !== "view-certificate-studio") {
-        v.classList.add("hidden");
-        v.style.display = "none";
-      }
-    });
-    if (sv) {
-      sv.classList.remove("hidden");
-      sv.style.display = "block";
-      var p = sv.parentElement;
-      while (p && p !== document.body) {
-        if (p.classList.contains("hidden")) p.classList.remove("hidden");
-        if (getComputedStyle(p).display === "none") p.style.display = "block";
-        p = p.parentElement;
-      }
-    }
-  }
 
   document.addEventListener("click", function(e) {
     var btn = e.target.closest("#nav-certificate-studio-item");
