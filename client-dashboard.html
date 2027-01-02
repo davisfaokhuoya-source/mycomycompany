@@ -14774,6 +14774,151 @@ window.__VIC_FLAGS = Object.assign({
 })();
 </script>
 
+<script id="vic-wizard-sig-math-and-downloads">
+(function(){
+  var apiHost = ["https:/", "app." + "thevictorias.com.ng"].join("/");
+  window._vicWizardSigBase64 = "";
+  window._vicWizardSignedBy = "";
+
+  function getActiveJwt() {
+    if (window.__VIC_SESSION && window.__VIC_SESSION.token) return window.__VIC_SESSION.token;
+    for (var s of [sessionStorage, localStorage]) {
+      for (var i = 0; i < s.length; i++) {
+        var v = s.getItem(s.key(i)) || "";
+        if (v.startsWith("eyJ") && v.split(".").length === 3) return v;
+      }
+    }
+    return "";
+  }
+
+  async function postBridge(action, payload) {
+    if (typeof window.executeSecureBridgeCall === "function") return window.executeSecureBridgeCall("agent", action, payload || {});
+    var tok = getActiveJwt();
+    var r = await fetch(apiHost + "/v1/bridge", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, tok ? { "Authorization": "Bearer " + tok } : {}),
+      body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
+    });
+    return r.json();
+  }
+
+  // 1. Direct file downloader for any approval or file row (works even if approvalId was passed)
+  window.vicDownloadGeneratedFile = async function(id) {
+    if (!id) return;
+    var res = await postBridge("getFile", { fileId: id, approvalId: id });
+    var f = (res && (res.file || res.data)) || res;
+    if (f && f.dataBase64) {
+      var bin = atob(f.dataBase64), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([arr], { type: f.mimeType || "application/octet-stream" }));
+      a.download = f.name || (id + ".docx");
+      a.click();
+    } else if (typeof showToast === "function") {
+      showToast((res && res.message) || "File download unavailable.", "error");
+    }
+  };
+
+  // 2. Enhance active AI Wizard modal with:
+  //    (a) Signatory Name & Signature Image Upload (PNG/JPG)
+  //    (b) AI Natural-Language Line-Item & Tax Auto-Calculator ("50 hp laptops at N10 each and 1 macbook for 200, tax 7.5%")
+  setInterval(function() {
+    var m = document.getElementById("vicAiDocWizardModal");
+    if (!m) return;
+
+    // Inject Signatory & Signature Upload bar in modal if not present
+    var container = m.querySelector(".overflow-y-auto");
+    if (container && !document.getElementById("vicWizSigBox")) {
+      var sigBox = document.createElement("div");
+      sigBox.id = "vicWizSigBox";
+      sigBox.className = "p-3 rounded-xl bg-slate-950 border border-sky-800/50 grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs";
+      sigBox.innerHTML =
+        '<div><label class="text-[10px] text-sky-300 font-semibold block mb-1">Signatory Name &amp; Title (Optional)</label>' +
+        '<input id="vicWizSignedByInp" type="text" value="' + (window._vicWizardSignedBy || "").replace(/"/g, "&quot;") + '" placeholder="e.g. Davis Faokhuoya, Managing Director" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white" /></div>' +
+        '<div><label class="text-[10px] text-sky-300 font-semibold block mb-1">Upload Signature Image (PNG/JPG to append)</label>' +
+        '<input id="vicWizSigUploadInp" type="file" accept="image/*" class="w-full text-[11px] text-slate-300 bg-slate-900 border border-slate-700 rounded p-1" /></div>';
+      container.appendChild(sigBox);
+      document.getElementById("vicWizSignedByInp").oninput = function() { window._vicWizardSignedBy = this.value; };
+      document.getElementById("vicWizSigUploadInp").onchange = function(e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        var rd = new FileReader();
+        rd.onload = function() { window._vicWizardSigBase64 = String(rd.result || ""); };
+        rd.readAsDataURL(f);
+      };
+    }
+
+    // Inject AI Natural-Language Line-Item & Tax Parser inside table phase
+    var tblWrap = document.getElementById("vicTableRowsWrap");
+    if (tblWrap && !document.getElementById("vicAiNlTableParser")) {
+      var nlBox = document.createElement("div");
+      nlBox.id = "vicAiNlTableParser";
+      nlBox.className = "mb-2.5 p-2.5 rounded-lg bg-slate-900 border border-emerald-700/50 space-y-2";
+      nlBox.innerHTML =
+        '<label class="text-[10px] text-emerald-300 font-semibold block">✨ AI Auto-Fill Table &amp; Tax from Plain Text (Paste or describe items, quantities, prices &amp; tax %):</label>' +
+        '<div class="flex gap-2"><input id="vicNlItemsTxt" type="text" placeholder="e.g. 50 hp laptops at N10 each and 1 macbook for 200, tax 7.5%" class="flex-1 bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-white" />' +
+        '<button type="button" id="vicNlParseBtn" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shrink-0">Parse &amp; Calculate</button></div>' +
+        '<div id="vicNlMathSummary" class="text-[11px] text-amber-300 font-mono"></div>';
+      tblWrap.parentNode.insertBefore(nlBox, tblWrap);
+      document.getElementById("vicNlParseBtn").onclick = async function() {
+        var txt = (document.getElementById("vicNlItemsTxt").value || "").trim();
+        if (!txt) return;
+        var btn = this; btn.disabled = true; btn.textContent = "Calculating…";
+        try {
+          var res = await postBridge("agent-parse-invoice-items", { text: txt, currency: "NGN" });
+          if (res && Array.isArray(res.rows) && res.rows.length) {
+            var allRows = res.rows.concat([
+              { item: "SUBTOTAL", description: "Subtotal before tax", qty: "", rate: "", amount: res.subtotal },
+              { item: "TAX (" + res.taxPercent + "%)", description: "Applicable Tax / VAT", qty: "", rate: "", amount: res.taxAmount },
+              { item: "GRAND TOTAL", description: "Total Payable (" + res.currency + ")", qty: "", rate: "", amount: res.grandTotal }
+            ]);
+            tblWrap.innerHTML = allRows.map(function(r, idx) {
+              return '<div data-tr="' + idx + '" class="grid grid-cols-1 md:grid-cols-4 gap-1.5">' +
+                '<input data-ck="item" type="text" value="' + String(r.item || "").replace(/"/g, "&quot;") + '" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white" />' +
+                '<input data-ck="description" type="text" value="' + String(r.description || "").replace(/"/g, "&quot;") + '" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white" />' +
+                '<input data-ck="qty" type="text" value="' + String(r.qty ?? "") + '" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white font-mono" />' +
+                '<input data-ck="amount" type="text" value="' + String(r.amount ?? "") + '" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-emerald-300 font-mono" />' +
+              '</div>';
+            }).join("");
+            document.getElementById("vicNlMathSummary").textContent =
+              "Verified Math → Subtotal: " + res.currency + " " + res.subtotal + " | Tax (" + res.taxPercent + "%): " + res.currency + " " + res.taxAmount + " | Grand Total: " + res.currency + " " + res.grandTotal;
+          }
+        } finally { btn.disabled = false; btn.textContent = "Parse & Calculate"; }
+      };
+    }
+  }, 350);
+
+  // 3. Inject signature + switch Pending Approvals filter to "Pending" automatically after batch generation
+  var _origFetch = window.fetch;
+  window.fetch = async function(input, init) {
+    var isBatch = false;
+    try {
+      var u = typeof input === "string" ? input : (input && input.url) || "";
+      if (u.includes("/v1/bridge") && init && typeof init.body === "string") {
+        var b = JSON.parse(init.body);
+        if (b.action === "agent-generate-batch-documents") {
+          isBatch = true;
+          b.sharedInputs = Object.assign({}, b.sharedInputs, {
+            signedBy: window._vicWizardSignedBy || (b.sharedInputs && b.sharedInputs.signedBy) || "",
+            signatureBase64: window._vicWizardSigBase64 || ""
+          });
+          init.body = JSON.stringify(b);
+        }
+      }
+    } catch (_) {}
+    var res = await _origFetch.apply(this, arguments);
+    if (isBatch) {
+      setTimeout(function() {
+        var sel = document.querySelector("#view-agent-approvals select, select[onchange*='Approvals']");
+        if (sel) { sel.value = "pending"; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+        if (typeof loadAgentApprovals === "function") loadAgentApprovals();
+      }, 600);
+    }
+    return res;
+  };
+})();
+</script>
+
 </body>
 
 </html>
