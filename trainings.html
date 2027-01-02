@@ -1897,7 +1897,12 @@
                     loginModal.hide(); if(window._pendingEnrolCourse){var _p=window._pendingEnrolCourse;window._pendingEnrolCourse=null;setTimeout(function(){if(typeof registerForTrainingCourse==="function")registerForTrainingCourse(_p.courseId||"",_p.courseName||"");},300);}
                     loadDashboard();
                 } else {
-                    alert(result.message || "Login failed");
+                    if (/not verified|unverified|verify your email|verification required/i.test(result.message || "") || /4103|EMAIL_NOT_VERIFIED/.test(String(result.errorCode || result.code || ""))) {
+                        loginModal.hide();
+                        window.openEmailVerifyPopup(email, result.message);
+                    } else {
+                        alert(result.message || "Login failed");
+                    }
                 }
             } catch (error) {
                 alert("Login error. Please try again.");
@@ -5365,49 +5370,6 @@ document.addEventListener("keydown", function(e) { if (e.key === "Escape") close
 })();
 </script>
 
-<script id="vic-email-verification-code-bar">
-(function(){
-  var apiHost = "https://app.thevictorias.com.ng";
-  function mountVerifyBar() {
-    if (document.getElementById("vicManualVerifyCodeBox")) return;
-    var anchor = document.querySelector("form, main, .max-w-4xl, .max-w-5xl, .max-w-6xl") || document.body;
-    var box = document.createElement("div");
-    box.id = "vicManualVerifyCodeBox";
-    box.className = "my-4 mx-auto max-w-3xl p-3.5 rounded-xl bg-slate-900/95 border border-emerald-700/50 text-slate-100 text-xs flex flex-wrap items-center justify-between gap-2 shadow-lg";
-    box.innerHTML =
-      '<div class="flex-1 min-w-[200px]"><strong class="text-emerald-300 block">Verify Your Email (1-Click Link or Verification Code)</strong><span class="text-[11px] text-slate-400">Paste your email verification code/token below or resend a fresh verification link.</span></div>' +
-      '<div class="flex flex-wrap items-center gap-1.5">' +
-        '<input id="vicVerEmailInp" type="email" placeholder="Your email" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs w-44" />' +
-        '<input id="vicVerCodeInp" type="text" placeholder="Verification code / token" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-xs w-44" />' +
-        '<button type="button" id="vicVerSubmitBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Verify Code</button>' +
-        '<button type="button" id="vicVerResendBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Resend Link</button>' +
-      '</div>';
-    if (anchor === document.body) document.body.prepend(box);
-    else anchor.parentNode.insertBefore(box, anchor);
-
-    var savedEm = localStorage.getItem("vicVerifiedEmail") || "";
-    if (savedEm) document.getElementById("vicVerEmailInp").value = savedEm;
-    var portalName = /trainings/i.test(location.pathname) ? "academy" : (/career/i.test(location.pathname) ? "career" : "client");
-
-    document.getElementById("vicVerSubmitBtn").onclick = function() {
-      var em = document.getElementById("vicVerEmailInp").value.trim(), tk = document.getElementById("vicVerCodeInp").value.trim();
-      if (!em || !tk) { alert("Please enter both your email and verification code/token."); return; }
-      window.location.href = apiHost + "/v1/verify-email?email=" + encodeURIComponent(em) + "&token=" + encodeURIComponent(tk) + "&portal=" + encodeURIComponent(portalName);
-    };
-    document.getElementById("vicVerResendBtn").onclick = async function() {
-      var em = document.getElementById("vicVerEmailInp").value.trim();
-      if (!em) { alert("Enter your email address first."); return; }
-      var btn = this; btn.disabled = true; btn.textContent = "Sending…";
-      try {
-        var r = await fetch(apiHost + "/v1/bridge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ domain: "agent", action: "auth-send-verification-link", email: em, portal: portalName }) }).then(function(x) { return x.json(); });
-        alert((r && r.message) || "Verification link sent to " + em);
-      } finally { btn.disabled = false; btn.textContent = "Resend Link"; }
-    };
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountVerifyBar); else mountVerifyBar();
-})();
-</script>
-
 <script id="vic-unverified-login-popup">
 (function(){
   var apiHost = "https://app.thevictorias.com.ng";
@@ -5418,27 +5380,25 @@ document.addEventListener("keydown", function(e) { if (e.key === "Escape") close
     if (old) old.remove();
     var m = document.createElement("div");
     m.id = "vicVerifyLoginModal";
-    m.className = "fixed inset-0 z-[99999] bg-black/80 flex items-center justify-center p-4 text-xs";
+    m.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto";
     m.innerHTML =
-      '<div class="bg-slate-900 border border-amber-600/70 rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-2xl text-slate-100">' +
-        '<div class="flex items-center justify-between">' +
-          '<h3 class="text-sm font-bold text-amber-300"><i class="fa-solid fa-envelope-circle-check mr-1.5"></i> Email Verification Required</h3>' +
-          '<button type="button" id="vicVlmClose" class="text-slate-400 hover:text-white text-sm">✕</button>' +
+      '<div class="bg-white text-dark rounded-4 shadow p-4 w-100" style="max-width:440px">' +
+        '<div class="d-flex justify-content-between align-items-start mb-2">' +
+          '<h3 class="h5 fw-bold mb-0">Verify your email</h3>' +
+          '<button type="button" id="vicVlmClose" class="btn-close" aria-label="Close"></button>' +
         '</div>' +
-        '<p class="text-slate-300">' + (infoMsg || "Your email address has not been verified yet. Click the verification link sent to your inbox or enter your verification code below to continue.") + '</p>' +
-        '<div class="space-y-2.5">' +
-          '<div><label class="text-[11px] text-slate-400 block mb-1">Email Address</label>' +
-          '<input id="vicVlmEmail" type="email" value="' + String(prefillEmail || "").replace(/"/g, "&quot;") + '" placeholder="you@example.com" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white" /></div>' +
-          '<div><label class="text-[11px] text-slate-400 block mb-1">Verification Code / Token</label>' +
-          '<input id="vicVlmCode" type="text" placeholder="Paste code or token from your email" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono" /></div>' +
-        '</div>' +
-        '<div id="vicVlmStatus" class="text-[11px] text-emerald-300"></div>' +
-        '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
-          '<button type="button" id="vicVlmResend" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">Resend Verification Link</button>' +
-          '<button type="button" id="vicVlmVerify" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Verify &amp; Continue</button>' +
-        '</div>' +
+        '<p id="vicVlmInfo" class="small text-secondary"></p>' +
+        '<label class="form-label small fw-bold" for="vicVlmEmail">Email address</label>' +
+        '<input id="vicVlmEmail" type="email" class="form-control mb-3">' +
+        '<label class="form-label small fw-bold" for="vicVlmCode">Verification code</label>' +
+        '<input id="vicVlmCode" type="text" class="form-control mb-2" placeholder="Paste the code from your email">' +
+        '<div id="vicVlmStatus" class="small text-success mb-2" aria-live="polite"></div>' +
+        '<button type="button" id="vicVlmVerify" class="btn btn-brand w-100 mb-2">Verify &amp; Continue</button>' +
+        '<button type="button" id="vicVlmResend" class="btn btn-outline-secondary w-100 rounded-pill">Resend verification link</button>' +
       '</div>';
     document.body.appendChild(m);
+    document.getElementById("vicVlmEmail").value = prefillEmail || "";
+    document.getElementById("vicVlmInfo").textContent = infoMsg || "Click the link sent to your inbox, or enter your code below.";
     document.getElementById("vicVlmClose").onclick = function() { m.remove(); };
 
     document.getElementById("vicVlmVerify").onclick = function() {
@@ -5460,6 +5420,7 @@ document.addEventListener("keydown", function(e) { if (e.key === "Escape") close
           body: JSON.stringify({ domain: "agent", action: "auth-send-verification-link", email: em, portal: portalName })
         }).then(function(x) { return x.json(); });
         st.textContent = (r && r.message) || ("Verification link sent to " + em);
+      } catch (_) { st.textContent = "Could not send. Check your connection and try again.";
       } finally { btn.disabled = false; btn.textContent = "Resend Verification Link"; }
     };
   };
