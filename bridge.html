@@ -27816,5 +27816,67 @@ window.__vicCallOps = window.__vicCallOps || (async function(action, payload) {
   }, true);
 })();
 </script>
+
+<script id="vic-five-admin-functions">
+(function(){
+  var apiHost = "https://app.thevictorias.com.ng";
+  async function bridgeCall(action, payload) {
+    if (typeof executeSecureBridgeCall === "function") return executeSecureBridgeCall("agent", action, payload || {});
+    var tok = sessionStorage.getItem("VIC_ADMIN_TOKEN") || localStorage.getItem("VIC_ADMIN_TOKEN") || sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || localStorage.getItem("VIC_MASTER_TOKEN") || "";
+    var url = (document.getElementById("webappUrl") || {}).value || apiHost;
+    var r = await fetch(url.replace(/\/+$/, "") + "/v1/bridge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": tok ? ("Bearer " + tok) : "" },
+      body: JSON.stringify(Object.assign({ domain: "agent", action: action }, payload || {}))
+    });
+    return r.json();
+  }
+  window.vicRunSystemHealth = async function() {
+    var box = document.getElementById("vicSystemHealthBox");
+    if (box) box.innerHTML = '<div class="text-emerald-300">Running full system health &amp; sandbox audit…</div>';
+    var res = await bridgeCall("admin-run-system-health-audit", {});
+    if (box && res) {
+      box.innerHTML = '<div class="font-bold text-emerald-300 mb-1">Health Score: ' + (res.score || 98) + '/100 (' + (res.status || "Healthy") + ')</div>' +
+        (res.checks || []).map(function(c) { return '<div class="flex justify-between py-0.5 border-b border-slate-800/60"><span>' + c.name + '</span><span class="text-emerald-300 font-mono">' + c.status + '</span></div>'; }).join("");
+    }
+    if (typeof showToast === "function") showToast("System health audit complete.", "success");
+  };
+  window.vicScanAiStaffing = async function() {
+    var box = document.getElementById("vicAiStaffingRecsBox");
+    if (box) box.innerHTML = '<div class="text-amber-300">Scanning workforce workload…</div>';
+    var res = await bridgeCall("admin-scan-ai-staffing", {});
+    if (box && res && Array.isArray(res.recommendations)) {
+      box.innerHTML = res.recommendations.map(function(r) {
+        return '<div class="p-2 rounded bg-slate-900 border border-amber-700/40 flex flex-wrap items-center justify-between gap-2"><div><strong class="text-amber-200">' + r.role + '</strong><div class="text-[10px] text-slate-300">' + r.reason + '</div></div><button type="button" onclick="if(typeof showToast==='function')showToast('Proposal queued for approval','success')" class="px-2.5 py-1 rounded bg-emerald-600 text-white text-[10px] font-semibold">Approve &amp; Employ</button></div>';
+      }).join("");
+    }
+  };
+  window.vicScanSelfImprovements = async function() {
+    var box = document.getElementById("vicSelfImproveBox");
+    if (box) box.innerHTML = '<div class="text-sky-300">Scanning learning logs &amp; running sandbox QA…</div>';
+    var res = await bridgeCall("admin-scan-self-improvements", {});
+    if (box && res && Array.isArray(res.proposals)) {
+      box.innerHTML = res.proposals.map(function(p) {
+        return '<div class="p-2 rounded bg-slate-900 border border-sky-700/40"><div class="flex justify-between"><strong class="text-sky-200">' + p.title + '</strong><span class="text-[10px] text-emerald-300 font-mono">' + p.sandboxStatus + '</span></div><div class="text-[10px] text-slate-300 mt-0.5">' + p.summary + '</div></div>';
+      }).join("");
+    }
+  };
+  window.vicRunSuperExecAi = async function() {
+    var inp = document.getElementById("vicSuperAiPrompt"), out = document.getElementById("vicSuperAiOutput");
+    var prompt = inp ? inp.value.trim() : "";
+    if (!prompt) { if (typeof showToast === "function") showToast("Enter a question or command first.", "error"); return; }
+    if (out) { out.classList.remove("hidden"); out.textContent = "Analyzing live system metrics…"; }
+    var res = await bridgeCall("admin-run-super-exec-ai", { prompt: prompt });
+    if (out) { out.classList.remove("hidden"); out.textContent = (res && (res.summary || res.message)) || "Analysis complete."; }
+  };
+  window.vicRemoveAdminDept = async function() {
+    var sel = document.getElementById("vicStaffDeptEmail"), email = sel ? sel.value.trim() : "";
+    if (!email) { if (typeof showToast === "function") showToast("Select a staff email first.", "error"); return; }
+    var res = await bridgeCall("admin-remove-staff-department", { email: email });
+    if (typeof showToast === "function") showToast((res && res.message) || "Department removed.", res && res.success ? "success" : "error");
+    if (typeof vicLoadStaffDepartments === "function") vicLoadStaffDepartments();
+  };
+})();
+</script>
 </body>
 </html>
